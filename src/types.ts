@@ -86,6 +86,9 @@ export type TabId =
 /** 界面繁简模式：simple = 只露核心控件；pro = 展开全部高级自定义 */
 export type UiMode = 'simple' | 'pro';
 
+/** 预览舞台视图模式：自适应放大 / 1:1 原始尺寸 / Emby 媒体库实景卡片 */
+export type StageViewMode = 'fit' | 'actual' | 'emby';
+
 /** 字体选项（内置 / 用户文件夹；中英文通用） */
 export interface FontOption {
   id: string;

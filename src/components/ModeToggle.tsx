@@ -1,7 +1,5 @@
 // ============================================================
-//  界面繁简切换（简易 / 专业）——右上角分段控件。
-//  · 简易：每个面板只展示最核心的几个控件，快速出片不被干扰。
-//  · 专业：展开全部高级自定义参数。
+//  界面繁简切换（简易 / 专业）——顶栏液态胶囊分段控件
 // ============================================================
 import { useStore } from '../store/useStore';
 import { Segmented } from './controls';
@@ -15,8 +13,8 @@ export function ModeToggle() {
       value={uiMode}
       onChange={(v) => setField('uiMode', v)}
       options={[
-        { value: 'simple', label: '简易' },
-        { value: 'pro', label: '专业' },
+        { value: 'simple', label: '简易', title: '精简核心出片参数' },
+        { value: 'pro', label: '专业', title: '展开全部高阶排版与动画选项' },
       ]}
     />
   );
