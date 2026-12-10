@@ -1,5 +1,5 @@
 // ============================================================
-//  状态仓库（zustand）V2 · Liquid Glass Spatial Studio
+//  状态仓库（zustand）V1
 //  原则不变：参数互不依赖，无隐式派生（唯一锁死：海报高 = 宽 × 1.5）。
 //  文字模型：中文标题(cn) / 英文标题(en) 各自独立 + 英文装饰(deco)。
 // ============================================================
@@ -18,7 +18,6 @@ import type {
   PosterShadowConfig,
   RenderState,
   RenderTitle,
-  StageViewMode,
   TabId,
   TitleConfig,
   UiTheme,
@@ -37,23 +36,14 @@ import {
   makeDefaultPosterShadow,
 } from '../defaults';
 import { fontFamilyOf } from '../fonts/registry';
-import { frameCount } from '../export/frameMath';
+import { exportGif } from '../export/exportGif';
 import { ensureTitleFonts } from '../fonts/loadFonts';
 import { notifyFontsChanged } from '../render/textOverlay';
 import { fillFor, reconcilePicker } from '../utils/bgPicker';
 import { releasePoster } from '../utils/imageLoad';
-import { getPreviewTick } from '../utils/previewClock';
 import { sanitizeLook, sanitizePersisted, type PersistedData } from './sanitize';
 
 export type ExportStatusKind = 'idle' | 'working' | 'ok' | 'error';
-
-export interface LastExportMeta {
-  bytes: number;
-  frames: number;
-  width: number;
-  height: number;
-  fileName: string;
-}
 
 interface ScalarState {
   uiTheme: UiTheme;
@@ -81,14 +71,6 @@ interface ScalarState {
   activeTab: TabId;
   showPivot: boolean;
   previewNonce: number;
-
-  // 空间工作台扩展交互状态（非渲染参数）
-  stageView: StageViewMode;
-  showGuides: boolean;
-  ambientGlow: boolean;
-  previewPlaying: boolean;
-  scrubFrame: number | null;
-  exportFileName: string;
 }
 
 interface StoreState extends ScalarState {
@@ -106,40 +88,26 @@ interface StoreState extends ScalarState {
   exportBusy: boolean;
   exportStatus: string;
   exportStatusKind: ExportStatusKind;
-  exportProgress: number;
-  exportPhase: 'idle' | 'render' | 'encode';
-  lastExportUrl: string | null;
-  lastExportMeta: LastExportMeta | null;
 
   setField: <K extends keyof ScalarState>(key: K, value: ScalarState[K]) => void;
   setCols: (n: number) => void;
   setColumnField: <K extends keyof Column>(col: number, key: K, value: Column[K]) => void;
-  /** 批量同步第 1 列的海报数与上下间距到所有活动列 */
-  syncColumnsFromFirst: () => void;
-  /** 批量设置所有活动列滚动方向 */
-  applyColumnDirectionPattern: (pattern: 'alt-up' | 'alt-down' | 'all-up' | 'all-down') => void;
   /** 背景面板改动：同步写入面板状态、bgImageOn，非图片模式下按公式生成 bgFill */
   setBgPicker: (next: BgPickerState) => void;
   setTextFill: (patch: Partial<FillValue>) => void;
   setPosterShadow: (patch: Partial<PosterShadowConfig>) => void;
   setTitleField: <K extends keyof TitleConfig>(which: 'cn' | 'en', key: K, value: TitleConfig[K]) => void;
-  resetTitleOffsets: () => void;
-  resetPivot: () => void;
   setDeco: (patch: Partial<DecoConfig>) => void;
   setBgImage: (img: DrawableImage | null) => void;
 
   uploadToSlot: (globalIndex: number, poster: PosterAsset) => void;
   /** 按顺序填空槽，返回溢出丢弃的张数 */
-  uploadBatch: (posters: PosterAsset[], replaceDemos?: boolean) => number;
-  /** 一键生成电影感示例海报填入空槽（或替换全部），返回实际填入张数 */
-  fillDemoPosters: (overwriteAll?: boolean) => Promise<number>;
+  uploadBatch: (posters: PosterAsset[]) => number;
   removePoster: (globalIndex: number) => void;
   swapPosters: (a: number, b: number) => void;
   shufflePosters: () => void;
   clearAllPosters: () => void;
 
-  togglePreviewPlay: () => void;
-  stepPreviewFrame: (delta: number) => void;
   restartPreview: () => void;
   resetAll: () => void;
   runExport: () => Promise<void>;
@@ -176,6 +144,10 @@ const STORAGE_VERSION = 1;
 /** 写盘节流：拖滑块、导出进度会高频 set，合并成最多每 300ms 一次写入 */
 const PERSIST_THROTTLE_MS = 300;
 
+/**
+ * localStorage 适配：节流写入、内容不变不写、页面隐藏时立即落盘；
+ * 读到旧版（无 state/version 包装）的数据时当作 version 0 交给 migrate。
+ */
 function createThrottledStorage(): PersistStorage<PersistedData> | undefined {
   if (typeof window === 'undefined') return undefined;
   let pending: { name: string; value: StorageValue<PersistedData> } | null = null;
@@ -315,6 +287,12 @@ function resizeSlots(arr: Slots, len: number): Slots {
 
 const releaseAll = (postersByCol: Slots[]) => postersByCol.forEach((arr) => arr.forEach(releasePoster));
 
+function totalSlotsOf(columns: Column[], cols: number): number {
+  let n = 0;
+  for (let c = 0; c < cols && c < columns.length; c++) n += columns[c].count;
+  return n;
+}
+
 function locate(globalIndex: number, columns: Column[], cols: number): { col: number; i: number } | null {
   if (globalIndex < 0) return null;
   let base = 0;
@@ -331,13 +309,6 @@ function toRenderTitle(t: TitleConfig): RenderTitle {
   return { ...rest, family: fontFamilyOf(fontId) };
 }
 
-function sanitizeExportName(raw: string, cnText: string, w: number, h: number): string {
-  const cleaned = raw.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\.gif$/i, '');
-  if (cleaned) return cleaned;
-  const tag = cnText.trim().replace(/[\\/:*?"<>|\s]+/g, '-') || 'cover';
-  return `emby_${tag}_${w}x${h}`;
-}
-
 const initialData = defaultData();
 
 export const useStore = create<StoreState>()(
@@ -349,23 +320,12 @@ export const useStore = create<StoreState>()(
       activeTab: DEFAULTS.activeTab,
       bgImageOn: false,
       previewNonce: 0,
-      stageView: 'fit',
-      showGuides: false,
-      ambientGlow: true,
-      previewPlaying: true,
-      scrubFrame: null,
-      exportFileName: '',
-
       postersByCol: emptySlots(initialData.columns),
       bgImage: null,
 
       exportBusy: false,
-      exportStatus: '实时无缝循环预览中',
+      exportStatus: '预览循环中…',
       exportStatusKind: 'idle',
-      exportProgress: 0,
-      exportPhase: 'idle',
-      lastExportUrl: null,
-      lastExportMeta: null,
 
       setField: (key, value) => set({ [key]: value } as Partial<ScalarState>),
 
@@ -396,52 +356,12 @@ export const useStore = create<StoreState>()(
         set({ columns: cols, postersByCol: posters });
       },
 
-      syncColumnsFromFirst: () => {
-        const { cols, columns, postersByCol } = get();
-        const first = columns[0];
-        if (!first) return;
-        const nextCols = columns.slice();
-        const nextPosters = postersByCol.slice();
-        for (let c = 1; c < cols && c < nextCols.length; c++) {
-          nextCols[c] = { ...nextCols[c], count: first.count, gap: first.gap };
-          nextPosters[c] = resizeSlots(nextPosters[c] ?? [], first.count);
-        }
-        set({ columns: nextCols, postersByCol: nextPosters });
-      },
-
-      applyColumnDirectionPattern: (pattern) => {
-        const { cols, columns } = get();
-        const nextCols = columns.slice();
-        for (let c = 0; c < cols && c < nextCols.length; c++) {
-          const dir =
-            pattern === 'all-up'
-              ? -1
-              : pattern === 'all-down'
-                ? 1
-                : pattern === 'alt-up'
-                  ? c % 2 === 0
-                    ? -1
-                    : 1
-                  : c % 2 === 0
-                    ? 1
-                    : -1;
-          nextCols[c] = { ...nextCols[c], direction: dir };
-        }
-        set({ columns: nextCols });
-      },
-
       setBgPicker: (next) =>
         set(next.mode === 'image' ? { bgPicker: next, bgImageOn: true } : { bgPicker: next, bgImageOn: false, bgFill: fillFor(next) }),
       setTextFill: (patch) => set((st) => ({ textFill: { ...st.textFill, ...patch } })),
       setPosterShadow: (patch) => set((st) => ({ posterShadow: { ...st.posterShadow, ...patch } })),
       setTitleField: (which, key, value) =>
         set((st) => ({ [which]: { ...st[which], [key]: value } } as Partial<StoreState>)),
-      resetTitleOffsets: () =>
-        set((st) => ({
-          cn: { ...st.cn, offsetX: 0, offsetY: 0 },
-          en: { ...st.en, offsetX: 0, offsetY: 0 },
-        })),
-      resetPivot: () => set({ pivotXPct: DEFAULTS.pivotXPct, pivotYPct: DEFAULTS.pivotYPct }),
       setDeco: (patch) => set((st) => ({ deco: { ...st.deco, ...patch } })),
       setBgImage: (img) => set({ bgImage: img }),
 
@@ -460,48 +380,30 @@ export const useStore = create<StoreState>()(
         });
       },
 
-      uploadBatch: (imgs, replaceDemos = false) => {
+      uploadBatch: (imgs) => {
         const { columns, postersByCol, cols } = get();
         const posters = postersByCol.map((arr) => arr.slice());
-        const empty = [];
-        const demos = [];
-        for (let col = 0; col < cols; col++) {
-          for (let i = 0; i < columns[col].count; i++) {
-            const asset = posters[col][i];
-            if (!asset) empty.push({ col, i });
-            else if (asset.demo) demos.push({ col, i });
-          }
-        }
-        const targets = [...empty, ...demos];
-        let added = 0;
+        let cursor = 0;
+        let overflow = 0;
+        const total = totalSlotsOf(columns, cols);
         for (const img of imgs) {
-          const loc = targets[added];
-          if (!loc || (img.demo && posters[loc.col][loc.i] && !replaceDemos)) {
-            releasePoster(img);
-            continue;
+          let placed = false;
+          while (cursor < total) {
+            const loc = locate(cursor, columns, cols);
+            cursor++;
+            if (loc && posters[loc.col][loc.i] == null) {
+              posters[loc.col][loc.i] = img;
+              placed = true;
+              break;
+            }
           }
-          releasePoster(posters[loc.col][loc.i]);
-          posters[loc.col][loc.i] = img;
-          added++;
+          if (!placed) {
+            overflow++;
+            releasePoster(img);
+          }
         }
-        if (added) set({ postersByCol: posters });
-        return imgs.length - added;
-      },
-
-      fillDemoPosters: async (overwriteAll = false) => {
-        const s = get();
-        const { missing } = selectFillState(s);
-        const demoCount = s.postersByCol.slice(0, s.cols).flat().filter((p) => p?.demo).length;
-        const need = missing + (overwriteAll ? demoCount : 0);
-        if (need <= 0) return 0;
-        const { generateDemoPosters } = await import('../utils/demoPosters');
-        const demos = await generateDemoPosters(need, overwriteAll ? Math.floor(Math.random() * 15) : s.cols);
-        if (get().postersByCol !== s.postersByCol) {
-          demos.forEach(releasePoster);
-          return 0;
-        }
-        const overflow = get().uploadBatch(demos, overwriteAll);
-        return demos.length - overflow;
+        set({ postersByCol: posters });
+        return overflow;
       },
 
       removePoster: (globalIndex) => {
@@ -549,83 +451,33 @@ export const useStore = create<StoreState>()(
         set({ postersByCol: postersByCol.map((arr) => arr.map(() => null)) });
       },
 
-      togglePreviewPlay: () => {
-        const s = get();
-        if (s.previewPlaying) {
-          set({ previewPlaying: false, scrubFrame: getPreviewTick().frame });
-        } else {
-          set({ previewPlaying: true, scrubFrame: null });
-        }
-      },
-
-      stepPreviewFrame: (delta) => {
-        const s = get();
-        const total = Math.max(1, frameCount(s.duration, s.fps));
-        const base = s.scrubFrame ?? getPreviewTick().frame;
-        const next = ((base + delta) % total + total) % total;
-        set({ previewPlaying: false, scrubFrame: next });
-      },
-
-      restartPreview: () => set((st) => ({ previewNonce: st.previewNonce + 1, scrubFrame: null, previewPlaying: true })),
+      restartPreview: () => set((st) => ({ previewNonce: st.previewNonce + 1 })),
 
       runExport: async () => {
         const s = get();
         if (s.exportBusy || !selectFillState(s).complete) return;
-        set({
-          exportBusy: true,
-          exportStatusKind: 'working',
-          exportStatus: '准备导出环境…',
-          exportProgress: 0.02,
-          exportPhase: 'render',
-        });
+        set({ exportBusy: true, exportStatusKind: 'working', exportStatus: '准备导出…' });
         try {
-          const rs = { ...s.getRenderState(), dragHint: false };
+          const rs = s.getRenderState();
           if (rs.showText) {
-            set({ exportStatus: '正在加载海报字体…', exportProgress: 0.05 });
+            set({ exportStatus: '等待字体加载…' });
             await ensureTitleFonts([rs.cn, rs.en]);
             notifyFontsChanged();
           }
-          const finalName = sanitizeExportName(s.exportFileName, s.cn.text, rs.width, rs.height);
-          const { exportGif } = await import('../export/exportGif');
           const res = await exportGif(rs, {
             dither: s.dither,
             quality: s.quality,
             exportScale: s.exportScale,
             globalPalette: s.globalPalette,
-            fileName: finalName,
-            onPhase: (p) => {
-              // 渲染占 0~45%，Worker 编码占 45%~100%，让总进度条平滑连续推进
-              const overall = p.phase === 'render' ? p.progress * 0.45 : 0.45 + p.progress * 0.55;
-              set({
-                exportStatus: p.message,
-                exportStatusKind: 'working',
-                exportPhase: p.phase,
-                exportProgress: Math.max(0.05, Math.min(0.99, overall)),
-              });
-            },
+            onPhase: (p) => set({ exportStatus: p.message, exportStatusKind: 'working' }),
           });
-          const prevUrl = get().lastExportUrl;
-          if (prevUrl) URL.revokeObjectURL(prevUrl);
-          const previewUrl = URL.createObjectURL(res.blob);
           set({
             exportStatusKind: 'ok',
-            exportProgress: 1,
-            exportPhase: 'idle',
-            lastExportUrl: previewUrl,
-            lastExportMeta: {
-              bytes: res.bytes,
-              frames: res.frames,
-              width: rs.width,
-              height: rs.height,
-              fileName: `${finalName}.gif`,
-            },
             exportStatus: `✓ 已导出 ${(res.bytes / 1024).toFixed(1)} KB · ${res.frames} 帧`,
           });
         } catch (err) {
           set({
             exportStatusKind: 'error',
-            exportProgress: 0,
-            exportPhase: 'idle',
             exportStatus: `✗ 导出失败：${err instanceof Error ? err.message : String(err)}`,
           });
         } finally {
@@ -636,22 +488,8 @@ export const useStore = create<StoreState>()(
       // 恢复默认：清空所有改过的样式与图片（保留 UI 主题、繁简模式与当前标签页）
       resetAll: () => {
         const data = defaultData();
-        const prevUrl = get().lastExportUrl;
-        if (prevUrl) URL.revokeObjectURL(prevUrl);
         releaseAll(get().postersByCol);
-        set({
-          ...data,
-          bgImageOn: false,
-          postersByCol: emptySlots(data.columns),
-          bgImage: null,
-          exportFileName: '',
-          exportStatus: '实时无缝循环预览中',
-          exportStatusKind: 'idle',
-          exportProgress: 0,
-          exportPhase: 'idle',
-          lastExportUrl: null,
-          lastExportMeta: null,
-        });
+        set({ ...data, bgImageOn: false, postersByCol: emptySlots(data.columns), bgImage: null });
         get().restartPreview();
       },
 
@@ -711,7 +549,7 @@ export const useStore = create<StoreState>()(
           shadowBlur: s.shadowBlur,
           deco: s.deco,
           textFill: s.textFill,
-          dragHint: s.uiMode === 'pro' && s.dragTitles && !s.showPivot,
+          dragHint: s.dragTitles,
           posters,
           bgImage: s.bgImage,
         };
@@ -723,12 +561,15 @@ export const useStore = create<StoreState>()(
       storage: createThrottledStorage(),
       // 只存参数；图片、导出状态不入库（手册 §10.12.4）
       partialize: persistedSnapshot,
+      // v0 → v1 字段结构相同，只是多了 { state, version } 包装；逐字段校验统一在 merge 里做
       migrate: (state) => state as PersistedData,
+      // 读出的数据一律校验、补齐；首次打开（无存档）也走这里，得到默认值
       merge: (stored, current) => {
         const data = sanitizePersisted(stored);
         return {
           ...current,
           ...data,
+          // 图片不持久化：刷新后背景总是回到填充模式，面板状态按实际填充对齐
           bgPicker: reconcilePicker(data.bgPicker, data.bgFill, false),
           postersByCol: emptySlots(data.columns),
         };

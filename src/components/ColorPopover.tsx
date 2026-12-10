@@ -10,11 +10,9 @@ export function ColorPopover(props: {
   fallback: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  allowEmpty?: boolean;
 }) {
   const { label, value, fallback, onChange, placeholder } = props;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const color = normalizeHex(value) || normalizeHex(fallback) || '#ffffff';
@@ -45,8 +43,11 @@ export function ColorPopover(props: {
   }, [open]);
 
   const toggleOpen = () => {
-    if (!open) window.dispatchEvent(new CustomEvent(COLOR_POPOVER_EVENT, { detail: id }));
-    setOpen(!open);
+    setOpen((wasOpen) => {
+      const next = !wasOpen;
+      if (next) window.dispatchEvent(new CustomEvent(COLOR_POPOVER_EVENT, { detail: id }));
+      return next;
+    });
   };
 
   return (
@@ -57,22 +58,13 @@ export function ColorPopover(props: {
         className="color-pop-swatch"
         style={{ background: color }}
         onClick={toggleOpen}
-        aria-label={`选择${label}`}
-        aria-expanded={open}
+        title="打开色盘"
       />
       <input
         className="text-input mono-input"
-        aria-label={`${label} HEX`}
-        value={draft ?? value}
+        value={value}
         placeholder={placeholder ?? color}
-        onChange={(e) => {
-          const raw = e.target.value;
-          setDraft(raw);
-          const hex = normalizeHex(raw);
-          if (hex || (props.allowEmpty && raw === '')) onChange(hex);
-        }}
-        onBlur={() => setDraft(null)}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+        onChange={(e) => onChange(e.target.value)}
         spellCheck={false}
       />
       {open && (

@@ -1,19 +1,19 @@
 // ============================================================
-//  面板：每列（各列独立参数 + 一键批量同步/交替方向）
+//  Tab：每列（每列独立参数）
+//  每列一张卡片：海报数 / 列内上下间距 / 方向 / 速度倍率。
+//  卡片随列数动态增减。速度非整数时给黄色警告。
 // ============================================================
 import { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import type { Direction } from '../../types';
-import { GlassCard, GroupTitle, SectionHead, Segmented, Slider, Toggle } from '../controls';
+import { HelpText, Segmented, Slider, Toggle } from '../controls';
 
 export function ColumnsPanel() {
   const cols = useStore((s) => s.cols);
   const columns = useStore((s) => s.columns);
   const setColumnField = useStore((s) => s.setColumnField);
-  const syncColumnsFromFirst = useStore((s) => s.syncColumnsFromFirst);
-  const applyColumnDirectionPattern = useStore((s) => s.applyColumnDirectionPattern);
   const pro = useStore((s) => s.uiMode === 'pro');
-
+  // 已有小数速度（刷新恢复 / 导入）时默认展开精细速度，避免整数滑块显示错位
   const [fineSpeed, setFineSpeed] = useState(() => columns.slice(0, cols).some((c) => !Number.isInteger(c.speed)));
 
   const setFineSpeedMode = (enabled: boolean) => {
@@ -27,45 +27,13 @@ export function ColumnsPanel() {
 
   return (
     <div className="panel">
-      <GlassCard>
-        <SectionHead
-          title={`列设置 · ${cols} 列`}
-          actions={
-            cols > 1 ? (
-              <button
-                type="button"
-                className="link-btn"
-                onClick={syncColumnsFromFirst}
-                title="将第 1 列的海报数与上下间距一键复制到其余列"
-              >
-                同步列 1 规格
-              </button>
-            ) : undefined
-          }
-        />
-        <div className="quick-chips">
-          <button type="button" className="quick-chip" onClick={() => applyColumnDirectionPattern('alt-up')}>
-            ↑↓↑ 经典交替
-          </button>
-          <button type="button" className="quick-chip" onClick={() => applyColumnDirectionPattern('alt-down')}>
-            ↓↑↓ 反向交替
-          </button>
-          <button type="button" className="quick-chip" onClick={() => applyColumnDirectionPattern('all-up')}>
-            ↑↑↑ 全部向上
-          </button>
-          <button type="button" className="quick-chip" onClick={() => applyColumnDirectionPattern('all-down')}>
-            ↓↓↓ 全部向下
-          </button>
-        </div>
-
-        {pro && (
-          <>
-            <GroupTitle>速度步进模式</GroupTitle>
-            <Toggle label="解锁 0.1× 精细速度" checked={fineSpeed} onChange={setFineSpeedMode} />
-          </>
-        )}
-      </GlassCard>
-
+      <HelpText>共 {cols} 列。各列参数互相独立；海报多的列会滚得快，但所有列同时回到起点。</HelpText>
+      {pro && (
+        <>
+          <Toggle label="精细速度" checked={fineSpeed} onChange={setFineSpeedMode} />
+          <HelpText>{fineSpeed ? '已解锁 0.1 步进；非整数倍率可能让 GIF 循环点卡一帧。' : '默认使用整数倍率，循环更稳。需要细调时再打开精细速度。'}</HelpText>
+        </>
+      )}
       <div className="column-cards">
         {Array.from({ length: cols }).map((_, col) => {
           const c = columns[col];
@@ -73,27 +41,22 @@ export function ColumnsPanel() {
           const speedWarn = !Number.isInteger(c.speed);
           return (
             <div key={col} className="column-card">
-              <div className="column-card-head">
-                <span className="column-card-title">列 {col + 1}</span>
-                <span className="column-dir-tag">
-                  {c.direction === -1 ? '↑ 向上' : '↓ 向下'} · {c.count} 张 · {c.speed}×
-                </span>
-              </div>
-              <Slider label="海报张数" value={c.count} min={1} max={20} onChange={(v) => setColumnField(col, 'count', v)} suffix="张" />
-              <div className="field-row">
-                <span className="field-label">滚动方向</span>
-                <Segmented<'up' | 'down'>
-                  value={c.direction === -1 ? 'up' : 'down'}
-                  onChange={(v) => setColumnField(col, 'direction', (v === 'up' ? -1 : 1) as Direction)}
-                  options={[
-                    { value: 'up', label: '↑ 向上' },
-                    { value: 'down', label: '↓ 向下' },
-                  ]}
-                />
-              </div>
+              <div className="column-card-title">列 {col + 1}</div>
+              <Slider label="海报数" value={c.count} min={1} max={20} onChange={(v) => setColumnField(col, 'count', v)} />
               {pro && (
                 <>
                   <Slider label="上下间距" value={c.gap} min={0} max={30} onChange={(v) => setColumnField(col, 'gap', v)} suffix="px" />
+                  <div className="field-row">
+                    <span className="field-label">方向</span>
+                    <Segmented<'up' | 'down'>
+                      value={c.direction === -1 ? 'up' : 'down'}
+                      onChange={(v) => setColumnField(col, 'direction', (v === 'up' ? -1 : 1) as Direction)}
+                      options={[
+                        { value: 'up', label: '向上' },
+                        { value: 'down', label: '向下' },
+                      ]}
+                    />
+                  </div>
                   <Slider
                     label="速度倍率"
                     value={c.speed}
@@ -106,7 +69,11 @@ export function ColumnsPanel() {
                   />
                 </>
               )}
-
+              {pro && speedWarn && (
+                <div className="warn-text">
+                  ⚠ 速度为非整数（{c.speed}×）时，该列循环点不再无缝，GIF 会卡一帧。建议用整数倍率。
+                </div>
+              )}
             </div>
           );
         })}

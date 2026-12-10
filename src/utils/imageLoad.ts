@@ -162,13 +162,3 @@ export async function filesToPosters(files: FileList | File[]): Promise<BatchLoa
   });
   return { posters, failed, skipped: all.length - list.length };
 }
-
-export async function importPosters(files: File[], place: (posters: PosterAsset[]) => number): Promise<string> {
-  const { posters, failed, skipped } = await filesToPosters(files);
-  const overflow = place(posters);
-  const issues: string[] = [];
-  if (overflow) issues.push(`海报位已满，剩余 ${overflow} 张`);
-  if (failed.length) issues.push(`${failed.length} 张读取失败（${failed.slice(0, 3).join('、')}）`);
-  if (skipped) issues.push(`已跳过 ${skipped} 个非图片文件`);
-  return issues.join('，');
-}

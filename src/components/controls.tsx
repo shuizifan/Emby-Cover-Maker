@@ -1,12 +1,7 @@
 // ============================================================
-//  可复用液态玻璃控件：发光进度滑块 / 胶囊分段 / 下拉 / 水滴开关 / 折叠玻璃卡
+//  可复用控件：滑块 / 分段单选 / 下拉 / 开关 / 文本框 / 折叠区
 // ============================================================
-import { useState, type CSSProperties, type ReactNode } from 'react';
-
-function rangeStyle(value: number, min: number, max: number): CSSProperties {
-  const pct = Math.max(0, Math.min(100, ((value - min) / Math.max(1e-6, max - min)) * 100));
-  return { '--fill-pct': `${pct.toFixed(1)}%` } as CSSProperties;
-}
+import { useState, type ReactNode } from 'react';
 
 export function Slider(props: {
   label: string;
@@ -22,17 +17,7 @@ export function Slider(props: {
   return (
     <div className="field-row">
       <span className="field-label">{label}</span>
-      <input
-        type="range"
-        aria-label={label}
-        className="liquid-range"
-        style={rangeStyle(value, min, max)}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
       <span className={`field-value ${warn ? 'is-warn' : ''}`}>
         {value}
         {suffix ?? ''}
@@ -43,23 +28,14 @@ export function Slider(props: {
 
 export function Segmented<T extends string>(props: {
   value: T;
-  options: { value: T; label: string; icon?: ReactNode; title?: string }[];
+  options: { value: T; label: string }[];
   onChange: (v: T) => void;
-  full?: boolean;
 }) {
   return (
-    <div className={`seg ${props.full ? 'is-full' : ''}`}>
+    <div className="seg">
       {props.options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          title={o.title}
-          aria-pressed={props.value === o.value}
-          className={`seg-btn ${props.value === o.value ? 'is-active' : ''}`}
-          onClick={() => props.onChange(o.value)}
-        >
-          {o.icon}
-          <span>{o.label}</span>
+        <button key={o.value} className={`seg-btn ${props.value === o.value ? 'is-active' : ''}`} onClick={() => props.onChange(o.value)}>
+          {o.label}
         </button>
       ))}
     </div>
@@ -98,12 +74,10 @@ export function LabeledSelect<T extends string>(props: {
 
 export function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="field-row toggle-row">
+    <div className="field-row">
       <span className="field-label">{props.label}</span>
       <button
-        type="button"
         role="switch"
-        aria-label={props.label}
         aria-checked={props.checked}
         className={`switch ${props.checked ? 'on' : ''}`}
         onClick={() => props.onChange(!props.checked)}
@@ -120,7 +94,6 @@ export function TextField(props: { label: string; value: string; onChange: (v: s
       <span className="field-label">{props.label}</span>
       <input
         type="text"
-        aria-label={props.label}
         className="text-input"
         value={props.value}
         placeholder={props.placeholder}
@@ -134,17 +107,13 @@ export function Collapsible(props: { title: string; defaultOpen?: boolean; child
   const [open, setOpen] = useState(props.defaultOpen ?? false);
   return (
     <div className={`collapsible ${open ? 'open' : 'closed'}`}>
-      <button type="button" className="collapsible-header" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button className="collapsible-header" onClick={() => setOpen((o) => !o)}>
         <span>{props.title}</span>
         <span className="chev" aria-hidden="true">▾</span>
       </button>
       {open && <div className="collapsible-body">{props.children}</div>}
     </div>
   );
-}
-
-export function GlassCard({ children }: { children: ReactNode }) {
-  return <div className="glass-card">{children}</div>;
 }
 
 export function SectionHead(props: { title: string; actions?: ReactNode }) {
@@ -160,6 +129,10 @@ export function GroupTitle({ children }: { children: ReactNode }) {
   return <div className="group-title">{children}</div>;
 }
 
+export function HelpText({ children }: { children: ReactNode }) {
+  return <div className="help-text">{children}</div>;
+}
+
 /**
  * 数字输入框：输入过程中持有本地草稿，可以清空重输、先打负号；
  * 草稿是范围内的合法数字时实时生效，失焦或回车时再按 normalize 收敛提交，Esc 放弃。
@@ -171,6 +144,7 @@ export function NumberField(props: {
   step?: number;
   className?: string;
   onChange: (v: number) => void;
+  /** 提交前的收敛规则，默认按 [min, max] 夹取 */
   normalize?: (v: number) => number;
 }) {
   const { value, min, max, step = 1, className, onChange } = props;
@@ -226,9 +200,6 @@ export function SliderNum(props: {
       <span className="field-label">{label}</span>
       <input
         type="range"
-        aria-label={label}
-        className="liquid-range"
-        style={rangeStyle(value, min, max)}
         min={min}
         max={max}
         step={step}
@@ -250,7 +221,6 @@ export function ColorInput(props: { label: string; value: string; onChange: (v: 
       <span className="field-label">{props.label}</span>
       <input
         type="color"
-        aria-label={props.label}
         className="color-input"
         value={props.value}
         disabled={props.disabled}

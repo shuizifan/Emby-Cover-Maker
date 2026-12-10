@@ -242,10 +242,6 @@ console.log('\n[9] 外部数据校验（坏的持久化数据 / 外观文件不�
   check('无法复现的配色落到完全自定义，面板与画布一致', JSON.stringify(fillFor(r2)) === JSON.stringify(custom));
 }
 
-for (const [legacy, id] of [['douyin-sans', 'douyin-meihao'], ['youshe-biaotiyuan', 'youshe-yuan']]) {
-  check(`旧外观字体 ${legacy} 恢复为 ${id}`, sanitizeLook({ cn: { fontId: legacy } }).cn?.fontId === id);
-}
-
 console.log('\n[10] 真实渲染帧导出 PNG（默认 + 渐变文字 + 换行 + 横线装饰）');
 {
   const base = defaultState();

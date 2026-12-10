@@ -1,17 +1,10 @@
 // ============================================================
-//  面板：布局（手册 §6.2 / §4.2）
-//  画布宽高（含常用尺寸一键快选）/ 列数 / 文字区宽 / 列间距 / 海报宽 / 海报圆角。
+//  Tab：布局（手册 §6.2 / §4.2）
+//  画布宽高 / 列数 / 文字区宽 / 列间距 / 海报宽。
 //  所有参数完全独立，唯一只读派生：海报高 = 海报宽 × 1.5。
 // ============================================================
 import { useStore } from '../../store/useStore';
-import { GlassCard, GroupTitle, Slider } from '../controls';
-
-const CANVAS_PRESETS = [
-  { label: '320×180 默认', w: 320, h: 180 },
-  { label: '480×270 中清', w: 480, h: 270 },
-  { label: '640×360 高清', w: 640, h: 360 },
-  { label: '480×200 宽幅', w: 480, h: 200 },
-];
+import { GroupTitle, HelpText, Slider } from '../controls';
 
 export function LayoutPanel() {
   const width = useStore((s) => s.width);
@@ -20,7 +13,6 @@ export function LayoutPanel() {
   const textAreaWidth = useStore((s) => s.textAreaWidth);
   const colGap = useStore((s) => s.colGap);
   const posterWidth = useStore((s) => s.posterWidth);
-  const posterRadius = useStore((s) => s.posterRadius);
   const columns = useStore((s) => s.columns);
 
   const setField = useStore((s) => s.setField);
@@ -35,51 +27,37 @@ export function LayoutPanel() {
 
   return (
     <div className="panel">
-      <GlassCard>
-        <GroupTitle>海报排布</GroupTitle>
-        <Slider label="海报列数" value={cols} min={1} max={6} onChange={setCols} />
-        <Slider label="海报宽度" value={posterWidth} min={20} max={120} onChange={(v) => setField('posterWidth', v)} suffix="px" />
-        <Slider label="海报圆角" value={posterRadius} min={0} max={28} onChange={(v) => setField('posterRadius', v)} suffix="px" />
-
-        {pro && (
-          <>
-            <Slider label="文字区宽" value={textAreaWidth} min={0} max={200} step={2} onChange={(v) => setField('textAreaWidth', v)} suffix="px" />
-            <Slider label="列间间距" value={colGap} min={0} max={30} onChange={(v) => setField('colGap', v)} suffix="px" />
-          </>
-        )}
-
-        <div className="readonly-row">
-          <span>海报高度</span>
-          <b>{posterH.toFixed(1)} px</b>
-        </div>
-        <div className="readonly-row">
-          <span>单列可见海报</span>
-          <b>{perCol} 张</b>
-        </div>
-
-      </GlassCard>
+      <GroupTitle>海报区</GroupTitle>
+      <Slider label="列数" value={cols} min={1} max={6} onChange={setCols} />
+      <Slider label="海报宽度" value={posterWidth} min={20} max={120} onChange={(v) => setField('posterWidth', v)} suffix="px" />
 
       {pro && (
-        <GlassCard>
-          <GroupTitle>画布分辨率</GroupTitle>
-          <div className="quick-chips">
-            {CANVAS_PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className={`quick-chip ${width === p.w && height === p.h ? 'is-active' : ''}`}
-                onClick={() => {
-                  setField('width', p.w);
-                  setField('height', p.h);
-                }}
-              >
-                {p.label}
-              </button>
-            ))}
+        <>
+          <Slider label="文字区宽" value={textAreaWidth} min={0} max={200} step={2} onChange={(v) => setField('textAreaWidth', v)} suffix="px" />
+          <Slider label="列间距" value={colGap} min={0} max={30} onChange={(v) => setField('colGap', v)} suffix="px" />
+
+          <GroupTitle>画布</GroupTitle>
+          <Slider label="宽度" value={width} min={160} max={640} step={10} onChange={(v) => setField('width', v)} suffix="px" />
+          <Slider label="高度" value={height} min={90} max={360} step={10} onChange={(v) => setField('height', v)} suffix="px" />
+
+          <div className="readonly-row">
+            <span>海报高度（只读）</span>
+            <b>{posterH.toFixed(1)} px</b>
           </div>
-          <Slider label="画布宽度" value={width} min={160} max={640} step={10} onChange={(v) => setField('width', v)} suffix="px" />
-          <Slider label="画布高度" value={height} min={90} max={360} step={10} onChange={(v) => setField('height', v)} suffix="px" />
-        </GlassCard>
+          <div className="readonly-row">
+            <span>每列约可见</span>
+            <b>{perCol} 张</b>
+          </div>
+          {perColValue > 2.5 && (
+            <div className="warn-text">
+              海报偏小：当前每列约可见 {perCol} 张，会削弱“斜播大海报”的质感。建议把海报宽度调大，让可见数量接近 1.7 张。
+            </div>
+          )}
+
+          <HelpText>
+            <b>海报永远是 2:3</b>，高度自动 = 宽 × 1.5。布局总宽超出画布时，溢出部分被自然裁切，旋转后看不到——这是预期行为，不会自动收缩。
+          </HelpText>
+        </>
       )}
     </div>
   );

@@ -3,7 +3,6 @@
 //  逐字段按类型与范围收敛，缺失 / 非法字段回落默认值，
 //  保证坏数据不会让渲染抛错或让整站白屏。
 // ============================================================
-import { TAB_ORDER } from '../types';
 import type {
   BgPickerState,
   Column,
@@ -68,17 +67,11 @@ export function sanitizeFill(v: unknown, fallback: FillValue): FillValue {
   };
 }
 
-const presetFontAliases = new Map([
-  ['douyin-sans', 'douyin-meihao'],
-  ['youshe-biaotiyuan', 'youshe-yuan'],
-]);
-
 export function sanitizeTitle(v: unknown, fallback: TitleConfig): TitleConfig {
   const o = isObj(v) ? v : {};
-  const fontId = str(o.fontId, fallback.fontId) || fallback.fontId;
   return {
     text: str(o.text, fallback.text),
-    fontId: presetFontAliases.get(fontId) ?? fontId,
+    fontId: str(o.fontId, fallback.fontId) || fallback.fontId,
     size: num(o.size, fallback.size, 8, 96),
     weight: num(o.weight, fallback.weight, 100, 900, 100),
     trackPct: num(o.trackPct, fallback.trackPct, -30, 150),
@@ -184,6 +177,7 @@ export interface PersistedData {
   columns: Column[];
 }
 
+const TABS: readonly TabId[] = ['background', 'text', 'layout', 'columns', 'posters', 'animation', 'export'];
 const DITHERS: readonly DitherMode[] = ['FloydSteinberg', 'FloydSteinberg-serpentine', 'Atkinson', 'false'];
 
 /** 持久化数据 → 完整、合法的参数（任何字段坏了都只影响它自己） */
@@ -212,7 +206,7 @@ export function sanitizePersisted(raw: unknown): PersistedData {
     quality: num(o.quality, DEFAULTS.quality, 1, 20, 1),
     exportScale: oneOf(o.exportScale, [1, 2, 3] as const, DEFAULTS.exportScale),
     globalPalette: bool(o.globalPalette, DEFAULTS.globalPalette),
-    activeTab: oneOf(o.activeTab, TAB_ORDER, DEFAULTS.activeTab),
+    activeTab: oneOf(o.activeTab, TABS, DEFAULTS.activeTab),
     showPivot: bool(o.showPivot, DEFAULTS.showPivot),
     bgPicker: sanitizeBgPicker(o.bgPicker, makeDefaultBgPicker()),
     bgFill: sanitizeFill(o.bgFill, defaultBgFill()),
