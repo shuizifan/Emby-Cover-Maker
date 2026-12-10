@@ -1,11 +1,23 @@
 // ============================================================
-//  Tab：动画（手册 §6.2 / §3.4）
-//  时长 / 帧率 / 倾斜角 / 轴心 X / 轴心 Y。
-//  轴心可在预览画布上拖动（点「显示轴心」后），也可用此处滑块。
+//  面板：动画（倾斜角快选 + 循环时长与精确帧率 + 旋转轴心定位）
 // ============================================================
-import { useStore } from '../../store/useStore';
-import { GroupTitle, HelpText, Segmented, Slider } from '../controls';
 import { FPS_OPTIONS, frameCount } from '../../export/frameMath';
+import { useStore } from '../../store/useStore';
+import { GlassCard, GroupTitle, Segmented, Slider } from '../controls';
+
+const TILT_PRESETS = [
+  { deg: 0, label: '0° 垂直' },
+  { deg: 10, label: '10° 微倾' },
+  { deg: 15, label: '15° 经典' },
+  { deg: 22, label: '22° 动感' },
+];
+
+const PIVOT_PRESETS = [
+  { label: '经典偏底 (40, 90)', x: 40, y: 90 },
+  { label: '画面中心 (50, 50)', x: 50, y: 50 },
+  { label: '底部居中 (50, 100)', x: 50, y: 100 },
+  { label: '顶部居中 (50, 0)', x: 50, y: 0 },
+];
 
 export function AnimationPanel() {
   const duration = useStore((s) => s.duration);
@@ -13,7 +25,6 @@ export function AnimationPanel() {
   const tiltDeg = useStore((s) => s.tiltDeg);
   const pivotXPct = useStore((s) => s.pivotXPct);
   const pivotYPct = useStore((s) => s.pivotYPct);
-  const showPivot = useStore((s) => s.showPivot);
 
   const setField = useStore((s) => s.setField);
   const pro = useStore((s) => s.uiMode === 'pro');
@@ -22,41 +33,64 @@ export function AnimationPanel() {
 
   return (
     <div className="panel">
-      <GroupTitle>倾斜</GroupTitle>
-      <Slider label="倾斜角度" value={tiltDeg} min={0} max={30} onChange={(v) => setField('tiltDeg', v)} suffix="°" />
+      <GlassCard>
+        <GroupTitle>海报层倾斜角度</GroupTitle>
+        <div className="quick-chips">
+          {TILT_PRESETS.map((p) => (
+            <button
+              key={p.deg}
+              type="button"
+              className={`quick-chip ${tiltDeg === p.deg ? 'is-active' : ''}`}
+              onClick={() => setField('tiltDeg', p.deg)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <Slider label="顶部右倾" value={tiltDeg} min={0} max={30} onChange={(v) => setField('tiltDeg', v)} suffix="°" />
+      </GlassCard>
 
       {pro && (
         <>
-          <GroupTitle>时间</GroupTitle>
-          <Slider label="循环时长" value={duration} min={3} max={25} onChange={(v) => setField('duration', v)} suffix="s" />
-          <div className="field-row">
-            <span className="field-label">帧率</span>
-            <Segmented<`${number}`>
-              value={`${fps}`}
-              onChange={(v) => setField('fps', Number(v))}
-              options={FPS_OPTIONS.map((f) => ({ value: `${f}` as const, label: `${f}fps` }))}
-            />
-          </div>
-          <HelpText>GIF 的帧间隔精度是 1/100 秒，只提供能整除 100 的帧率，成片时长才与设定一致。</HelpText>
-          <div className="readonly-row">
-            <span>总帧数（只读 = 时长 × 帧率）</span>
-            <b>{frames} 帧</b>
-          </div>
+          <GlassCard>
+            <GroupTitle>循环周期与帧率</GroupTitle>
+            <Slider label="循环时长" value={duration} min={3} max={25} onChange={(v) => setField('duration', v)} suffix="s" />
+            <div className="field-row">
+              <span className="field-label">输出帧率</span>
+              <Segmented<`${number}`>
+                full
+                value={`${fps}`}
+                onChange={(v) => setField('fps', Number(v))}
+                options={FPS_OPTIONS.map((f) => ({ value: `${f}` as const, label: `${f} fps` }))}
+              />
+            </div>
+            <div className="readonly-row">
+              <span>总帧数</span>
+              <b>{frames} 帧</b>
+            </div>
+          </GlassCard>
 
-          <GroupTitle>轴心</GroupTitle>
-          <Slider label="轴心 X" value={pivotXPct} min={0} max={100} onChange={(v) => setField('pivotXPct', v)} suffix="%" />
-          <Slider label="轴心 Y" value={pivotYPct} min={0} max={100} onChange={(v) => setField('pivotYPct', v)} suffix="%" />
+          <GlassCard>
+            <GroupTitle>旋转轴心位置</GroupTitle>
+            <div className="quick-chips">
+              {PIVOT_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  className={`quick-chip ${pivotXPct === p.x && pivotYPct === p.y ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setField('pivotXPct', p.x);
+                    setField('pivotYPct', p.y);
+                  }}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <Slider label="轴心 X" value={pivotXPct} min={0} max={100} onChange={(v) => setField('pivotXPct', v)} suffix="%" />
+            <Slider label="轴心 Y" value={pivotYPct} min={0} max={100} onChange={(v) => setField('pivotYPct', v)} suffix="%" />
 
-          <button
-            className={`btn btn-soft full ${showPivot ? 'is-active' : ''}`}
-            onClick={() => setField('showPivot', !showPivot)}
-          >
-            {showPivot ? '隐藏轴心（停止拖动）' : '在画布上拖动轴心'}
-          </button>
-
-          <HelpText>
-            轴心越靠下，底部越不摆、顶部摆得越明显；越靠上则相反；居中则上下对称摆动。「倾斜角度」是顶部右倾的角度。
-          </HelpText>
+          </GlassCard>
         </>
       )}
     </div>

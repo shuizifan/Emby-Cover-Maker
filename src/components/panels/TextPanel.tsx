@@ -1,27 +1,29 @@
 // ============================================================
-//  Tab：文字（V1）
-//  中文标题 / 英文标题各自独立：字体、字号、粗细(滑块)、字间距(%)、
-//  换行、XY 位移、可在预览里拖动；英文标题独享装饰（左竖条 + 横线）。
+//  面板：文字（V2）
+//  · Emby 常用媒体库标题一键快填胶囊（电影 / 剧集 / 动漫 / 纪录片 / 4K 等）
+//  · 中文标题 / 英文标题各自独立：字体、字号、粗细、字间距(%)、换行、XY 位移
+//  · 英文标题专属装饰（左竖条 + 上下横线，自动同色相或自定义）
+//  · 文字颜色与实时 WCAG 对比度检测徽章
 // ============================================================
+import { MEDIA_TITLE_TEMPLATES } from '../../presets/scenePresets';
 import { useStore } from '../../store/useStore';
 import type { FillValue, LinePos, TitleConfig } from '../../types';
-import { fillToCss } from '../../render/fill';
 import { minFillContrast } from '../../utils/contrast';
 import { effectiveDecoColor } from '../../utils/decoColor';
 import { ColorPopover } from '../ColorPopover';
-import { FontSelect } from '../FontSelect';
 import {
   ColorInput,
+  GlassCard,
   GroupTitle,
-  HelpText,
+  SectionHead,
   Segmented,
   Slider,
   SliderNum,
   TextField,
   Toggle,
 } from '../controls';
+import { FontSelect } from '../FontSelect';
 
-/** 一个标题（中文 / 英文）的通用控件块 */
 function TitleControls({ which }: { which: 'cn' | 'en' }) {
   const t = useStore((s) => s[which]) as TitleConfig;
   const setTitleField = useStore((s) => s.setTitleField);
@@ -36,7 +38,7 @@ function TitleControls({ which }: { which: 'cn' | 'en' }) {
           <FontSelect label="字体" value={t.fontId} onChange={(v) => set('fontId', v)} />
           <Slider label="粗细" value={t.weight} min={100} max={900} step={100} onChange={(v) => set('weight', v)} />
           <SliderNum label="字间距" value={t.trackPct} min={-30} max={150} onChange={(v) => set('trackPct', v)} suffix="%" />
-          {which === 'en' && <Toggle label="转大写" checked={t.upper} onChange={(v) => set('upper', v)} />}
+          {which === 'en' && <Toggle label="自动转大写" checked={t.upper} onChange={(v) => set('upper', v)} />}
           <Toggle label="自动换行" checked={t.wrap} onChange={(v) => set('wrap', v)} />
           {t.wrap && (
             <Slider label="换行宽度" value={t.wrapWidth} min={40} max={300} onChange={(v) => set('wrapWidth', v)} suffix="px" />
@@ -59,7 +61,7 @@ const TEXT_COLOR_PRESETS = [
   { name: '暖白', c1: '#fff3df' },
   { name: '冷白', c1: '#eaf4ff' },
   { name: '炭黑', c1: '#111318' },
-  { name: '金色', c1: '#f0c878' },
+  { name: '鎏金', c1: '#f0c878' },
 ];
 
 function TextColorEditor(props: {
@@ -68,19 +70,24 @@ function TextColorEditor(props: {
   onChange: (patch: Partial<FillValue>) => void;
 }) {
   const { value, accent, onChange } = props;
-  const presets = [...TEXT_COLOR_PRESETS, { name: '主题强调', c1: accent }];
+  const presets = [...TEXT_COLOR_PRESETS, { name: '主题同色相', c1: accent }];
 
   return (
     <div className="text-color-editor">
       <Segmented<'solid' | 'gradient'>
+        full
         value={value.mode}
         onChange={(mode) => onChange({ mode })}
-        options={[{ value: 'solid', label: '纯色' }, { value: 'gradient', label: '渐变' }]}
+        options={[
+          { value: 'solid', label: '纯色文字' },
+          { value: 'gradient', label: '线性渐变' },
+        ]}
       />
       <div className="text-color-presets">
         {presets.map((p) => (
           <button
             key={p.name}
+            type="button"
             className="text-color-preset"
             style={{ background: p.c1 }}
             title={p.name}
@@ -97,16 +104,15 @@ function TextColorEditor(props: {
           <Slider label="渐变角度" value={value.angle} min={0} max={360} onChange={(angle) => onChange({ angle })} suffix="°" />
         </>
       )}
-      <div className="css-readout">{fillToCss(value)}</div>
     </div>
   );
 }
 
 export function TextPanel() {
   const showText = useStore((s) => s.showText);
-  const dragTitles = useStore((s) => s.dragTitles);
   const cnText = useStore((s) => s.cn.text);
   const enText = useStore((s) => s.en.text);
+
   const deco = useStore((s) => s.deco);
   const textFill = useStore((s) => s.textFill);
   const shadowBlur = useStore((s) => s.shadowBlur);
@@ -124,75 +130,103 @@ export function TextPanel() {
 
   return (
     <div className="panel">
-      <Toggle label="显示文字" checked={showText} onChange={(v) => setField('showText', v)} />
-      {!showText && <HelpText>已隐藏文字层。打开后可编辑中文 / 英文标题、字体与颜色。</HelpText>}
+      <GlassCard>
+        <Toggle label="显示标题" checked={showText} onChange={(v) => setField('showText', v)} />
+
+        {showText && (
+          <>
+            <GroupTitle>媒体库分类</GroupTitle>
+            <div className="quick-chips">
+              {MEDIA_TITLE_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className={`quick-chip ${cnText === tpl.cn && enText === tpl.en ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setTitleField('cn', 'text', tpl.cn);
+                    setTitleField('en', 'text', tpl.en);
+                  }}
+                  title={`${tpl.cn} / ${tpl.en}`}
+                >
+                  {tpl.cn}
+                </button>
+              ))}
+            </div>
+
+
+          </>
+        )}
+      </GlassCard>
 
       {showText && (
         <>
-          {pro && (
-            <>
-              <Toggle label="拖动标题" checked={dragTitles} onChange={(v) => setField('dragTitles', v)} />
-              <HelpText>
-                开启后，可直接在左侧预览里<b>拖动中文 / 英文标题</b>调整位置（也可用下方位移 X/Y 精确设置）。
-              </HelpText>
-            </>
-          )}
+          <GlassCard>
+            <GroupTitle>中文主标题</GroupTitle>
+            <TextField label="文案" value={cnText} onChange={(v) => setTitleField('cn', 'text', v)} placeholder="电影" />
+            <TitleControls which="cn" />
+          </GlassCard>
 
-          <GroupTitle>中文标题</GroupTitle>
-          <TextField label="文案" value={cnText} onChange={(v) => setTitleField('cn', 'text', v)} placeholder="电影" />
-          <TitleControls which="cn" />
-
-          <GroupTitle>英文标题</GroupTitle>
-          <TextField label="文案" value={enText} onChange={(v) => setTitleField('en', 'text', v)} placeholder="MOVIE" />
-          <TitleControls which="en" />
-
-          {pro && (<>
-          <GroupTitle>英文标题装饰</GroupTitle>
-          <Toggle label="左竖条" checked={deco.barOn} onChange={(v) => setDeco({ barOn: v })} />
-          {deco.barOn && (
-            <>
-              <Slider label="竖条粗细" value={deco.barWidth} min={1} max={12} onChange={(v) => setDeco({ barWidth: v })} suffix="px" />
-              <Slider label="竖条间距" value={deco.barGap} min={0} max={20} onChange={(v) => setDeco({ barGap: v })} suffix="px" />
-            </>
-          )}
-          <Toggle label="横线" checked={deco.lineOn} onChange={(v) => setDeco({ lineOn: v })} />
-          {deco.lineOn && (
-            <>
-              <div className="field-row">
-                <span className="field-label">横线位置</span>
-                <Segmented<LinePos> value={deco.linePos} onChange={(v) => setDeco({ linePos: v })} options={LINE_POS} />
-              </div>
-              <Slider label="横线粗细" value={deco.lineWeight} min={1} max={8} onChange={(v) => setDeco({ lineWeight: v })} suffix="px" />
-            </>
-          )}
-          {(deco.barOn || deco.lineOn) && (
-            <>
-              <Toggle label="自动取主题同色相" checked={deco.colorAuto} onChange={(v) => setDeco({ colorAuto: v })} />
-              <ColorInput
-                label="装饰颜色"
-                value={decoColorShown}
-                disabled={deco.colorAuto}
-                onChange={(v) => setDeco({ color: v, colorAuto: false })}
-              />
-              {deco.colorAuto && <HelpText>正按背景主题自动取同色相：<b>{decoColorShown.toUpperCase()}</b>。关掉开关即可手动改色。</HelpText>}
-            </>
-          )}
-          </>)}
-
-          <GroupTitle>文字颜色（中英文共用）</GroupTitle>
-          <TextColorEditor value={textFill} accent={decoColorShown} onChange={setTextFill} />
-          {contrast !== null && contrast < 4.5 && (
-            <div className="warn-text">
-              标题可能看不清：当前文字与背景的最低对比度约 {contrast.toFixed(1)}:1，建议提高到 4.5:1 以上。
-            </div>
-          )}
+          <GlassCard>
+            <GroupTitle>英文副标题</GroupTitle>
+            <TextField label="文案" value={enText} onChange={(v) => setTitleField('en', 'text', v)} placeholder="MOVIE" />
+            <TitleControls which="en" />
+          </GlassCard>
 
           {pro && (
-            <>
-              <GroupTitle>阴影 / 发光</GroupTitle>
-              <Slider label="阴影/发光" value={shadowBlur} min={0} max={24} onChange={(v) => setField('shadowBlur', v)} suffix="px" />
-            </>
+            <GlassCard>
+              <GroupTitle>英文副标题装饰</GroupTitle>
+              <Toggle label="左侧竖条" checked={deco.barOn} onChange={(v) => setDeco({ barOn: v })} />
+              {deco.barOn && (
+                <>
+                  <Slider label="竖条粗细" value={deco.barWidth} min={1} max={12} onChange={(v) => setDeco({ barWidth: v })} suffix="px" />
+                  <Slider label="竖条间距" value={deco.barGap} min={0} max={20} onChange={(v) => setDeco({ barGap: v })} suffix="px" />
+                </>
+              )}
+              <Toggle label="装饰细横线" checked={deco.lineOn} onChange={(v) => setDeco({ lineOn: v })} />
+              {deco.lineOn && (
+                <>
+                  <div className="field-row">
+                    <span className="field-label">横线位置</span>
+                    <Segmented<LinePos> value={deco.linePos} onChange={(v) => setDeco({ linePos: v })} options={LINE_POS} />
+                  </div>
+                  <Slider label="横线粗细" value={deco.lineWeight} min={1} max={8} onChange={(v) => setDeco({ lineWeight: v })} suffix="px" />
+                </>
+              )}
+              {(deco.barOn || deco.lineOn) && (
+                <>
+                  <Toggle label="自动匹配背景同色相" checked={deco.colorAuto} onChange={(v) => setDeco({ colorAuto: v })} />
+                  <ColorInput
+                    label="装饰颜色"
+                    value={decoColorShown}
+                    disabled={deco.colorAuto}
+                    onChange={(v) => setDeco({ color: v, colorAuto: false })}
+                  />
+
+                </>
+              )}
+            </GlassCard>
           )}
+
+          <GlassCard>
+            <SectionHead
+              title="文字颜色"
+              actions={
+                contrast !== null ? (
+                  <span className={`contrast-badge ${contrast >= 4.5 ? 'is-good' : 'is-low'}`}>
+                    对比度 {contrast.toFixed(1)}:1 {contrast >= 4.5 ? '· 清晰' : '· 偏低'}
+                  </span>
+                ) : undefined
+              }
+            />
+            <TextColorEditor value={textFill} accent={decoColorShown} onChange={setTextFill} />
+
+            {pro && (
+              <>
+                <GroupTitle>文字发光 / 柔影</GroupTitle>
+                <Slider label="发光半径" value={shadowBlur} min={0} max={24} onChange={(v) => setField('shadowBlur', v)} suffix="px" />
+              </>
+            )}
+          </GlassCard>
         </>
       )}
     </div>

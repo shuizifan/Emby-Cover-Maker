@@ -1,33 +1,37 @@
-// ============================================================
-//  应用外壳：左侧常驻预览 + 工具栏，右侧 Tab 设置区，角落主题切换。
-//  UI 明暗主题应用到 <html data-theme>，支持跟随系统。
-// ============================================================
-import { useEffect, useSyncExternalStore } from 'react';
-import { useStore } from './store/useStore';
-import { fontFamilyOf, getFontsVersion, subscribeFonts } from './fonts/registry';
-import { requestFont } from './fonts/loadFonts';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { PreviewCanvas } from './components/PreviewCanvas';
+import { SimplePanel } from './components/panels/SimplePanel';
+import { TAB_ORDER } from './types';
 import { Toolbar } from './components/Toolbar';
-import { Tabs } from './components/Tabs';
-import { ThemeToggle } from './components/ThemeToggle';
-import { ModeToggle } from './components/ModeToggle';
+import { TopMenuBar } from './components/TopMenuBar';
+import { requestFont } from './fonts/loadFonts';
+import { fontFamilyOf, getFontsVersion, subscribeFonts } from './fonts/registry';
+import { useStore } from './store/useStore';
+
+const Tabs = lazy(() => import('./components/Tabs'));
 
 /** 按需加载标题当前用到的字体（切换字体 / 字重 / 用户字体清单到达时触发） */
 function useTitleFonts() {
   const fontsVersion = useSyncExternalStore(subscribeFonts, getFontsVersion);
   const cnFont = useStore((s) => (s.showText ? `${s.cn.weight} 16px ${fontFamilyOf(s.cn.fontId)}` : ''));
   const enFont = useStore((s) => (s.showText ? `${s.en.weight} 16px ${fontFamilyOf(s.en.fontId)}` : ''));
+  const cnText = useStore((s) => s.cn.text);
+  const enText = useStore((s) => s.en.upper ? s.en.text.toUpperCase() : s.en.text);
   useEffect(() => {
-    const { cn, en } = useStore.getState();
-    if (cnFont) requestFont(cnFont, cn.text);
-    if (enFont) requestFont(enFont, en.upper ? en.text.toUpperCase() : en.text);
-  }, [cnFont, enFont, fontsVersion]);
+    if (cnFont) requestFont(cnFont, cnText);
+    if (enFont) requestFont(enFont, enText);
+  }, [cnFont, enFont, cnText, enText, fontsVersion]);
 }
 
 export default function App() {
+  const simple = useStore((s) => s.uiMode === 'simple');
   const uiTheme = useStore((s) => s.uiTheme);
+  const ambientGlow = useStore((s) => s.ambientGlow);
+  const c1 = useStore((s) => s.bgFill.c1);
+  const c2 = useStore((s) => (s.bgFill.mode === 'solid' ? s.bgFill.c1 : s.bgFill.c2));
   useTitleFonts();
 
+  // 明暗主题同步
   useEffect(() => {
     const root = document.documentElement;
     const mql = window.matchMedia('(prefers-color-scheme: light)');
@@ -42,27 +46,69 @@ export default function App() {
     }
   }, [uiTheme]);
 
+  // 动态流光底幕色相与当前封面背景色同步
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--ambient-c1', c1);
+    root.style.setProperty('--ambient-c2', c2);
+  }, [c1, c2]);
+
+  // 全局工作台键盘快捷键（输入框聚焦时不拦截）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || document.querySelector('.glass-popover') || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        ((e.code === 'Space' && !!target.closest('button, a, summary')) ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const s = useStore.getState();
+      if (s.exportBusy || (e.repeat && e.code === 'Space')) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        s.togglePreviewPlay();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        s.stepPreviewFrame(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        s.stepPreviewFrame(1);
+      } else if (s.uiMode === 'pro' && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        s.setField('showGuides', !s.showGuides);
+      } else if (s.uiMode === 'pro' && e.key >= '1' && e.key <= '7') {
+        const tab = TAB_ORDER[Number(e.key) - 1];
+        if (tab) s.setField('activeTab', tab);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
-    <div className="app">
-      <section className="preview-area">
-        <header className="app-header">
-          <div className="app-brand">
-            {/* 与标签页图标同一个文件；BASE_URL 为相对路径，子路径部署也能加载 */}
-            <img className="app-logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={40} height={40} />
-            <div>
-              <h1>动态封面海报工具</h1>
-              <p>主题：海报斜播 · 输出 GIF</p>
-            </div>
-          </div>
-          <div className="header-toggles">
-            <ModeToggle />
-            <ThemeToggle />
-          </div>
-        </header>
-        <PreviewCanvas />
-        <Toolbar />
-      </section>
-      <Tabs />
-    </div>
+    <>
+      <div className={`liquid-ambient ${ambientGlow ? '' : 'is-muted'}`} aria-hidden="true" />
+      <div className="app-shell">
+        <TopMenuBar />
+        <main className="workspace-grid">
+          <section className="stage-column" aria-label="实时预览舞台区">
+            <PreviewCanvas />
+            <Toolbar />
+          </section>
+          {simple ? <SimplePanel /> : (
+            <Suspense fallback={<aside className="inspector-shell" aria-busy="true" />}>
+              <Tabs />
+            </Suspense>
+          )}
+        </main>
+      </div>
+    </>
   );
 }
