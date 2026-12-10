@@ -1,25 +1,27 @@
 import { SCENE_PRESETS } from '../presets/scenePresets';
+import { fillToCss } from '../render/fill';
 import { useStore } from '../store/useStore';
 
 export function ScenePresets({ onPick }: { onPick?: () => void }) {
-  const fill = useStore((s) => s.bgFill);
+  const background = useStore((s) => s.bgImageOn ? null : fillToCss(s.bgFill));
+  const setBgPicker = useStore((s) => s.setBgPicker);
   return (
     <div className="preset-grid">
-      {SCENE_PRESETS.map(({ id, name, preview, look }) => (
+      {SCENE_PRESETS.map(({ id, name, preview, picker }) => (
         <button
           key={id}
           type="button"
           className="preset-card"
+          aria-pressed={background === preview}
           onClick={() => {
-            const s = useStore.getState();
-            s.applyLook({ ...look, cn: { ...look.cn, text: s.cn.text }, en: { ...look.en, text: s.en.text } });
+            setBgPicker(picker);
             onPick?.();
           }}
         >
           <span aria-hidden="true" className="preset-swatch" style={{ background: preview }} />
           <span>{name}</span>
-          {fill.c1 === look.bgFill?.c1 && fill.c2 === look.bgFill?.c2 && (
-            <i className="preset-color-match" title="当前背景配色" />
+          {background === preview && (
+            <i aria-hidden="true" className="preset-color-match" />
           )}
         </button>
       ))}

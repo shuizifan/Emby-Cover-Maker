@@ -46,19 +46,19 @@
     inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 
   /* 文本与主题强调色 */
-  --text: #f3f5fa;
-  --text-dim: #9ea6ba;
-  --text-faint: #a0adc1;
+  --text: #e6e7ea;
+  --text-dim: #8b8f98;
+  --text-faint: #5f636c;
   color-scheme: dark;
-  --accent: #9bbcff;
-  --accent-2: #729ef5;
-  --accent-glow: rgba(110, 142, 251, 0.42);
-  --accent-soft: rgba(110, 142, 251, 0.16);
-  --on-accent: #102039;
+  --accent: #7c83f0;
+  --accent-2: #6c73da;
+  --accent-glow: rgba(124, 131, 240, 0.42);
+  --accent-soft: rgba(124, 131, 240, 0.14);
+  --on-accent: #ffffff;
 
-  --ok: #42d392;
-  --warn: #f5b84b;
-  --danger: #ff6b7a;
+  --ok: #4ec98a;
+  --warn: #e6b450;
+  --danger: #f06c6c;
 
   --stage-bg: rgba(9, 12, 20, 0.52);
   --stage-dot: rgba(255, 255, 255, 0.07);
@@ -106,19 +106,19 @@
     0 6px 20px rgba(20, 32, 62, 0.1),
     inset 0 1px 0 0 #ffffff;
 
-  --text: #141926;
-  --text-dim: #525b70;
-  --text-faint: #59677d;
+  --text: #1b1d22;
+  --text-dim: #5a5f6a;
+  --text-faint: #8b909b;
   color-scheme: light;
-  --accent: #315daa;
-  --accent-2: #3859a0;
-  --accent-glow: rgba(77, 107, 242, 0.28);
-  --accent-soft: rgba(77, 107, 242, 0.12);
+  --accent: #5b63d8;
+  --accent-2: #5158bd;
+  --accent-glow: rgba(91, 99, 216, 0.28);
+  --accent-soft: rgba(91, 99, 216, 0.12);
   --on-accent: #ffffff;
 
-  --ok: #087448;
-  --warn: #875a0b;
-  --danger: #b72a44;
+  --ok: #2e9e5b;
+  --warn: #b07d12;
+  --danger: #d64545;
 
   --stage-bg: rgba(235, 240, 250, 0.55);
   --stage-dot: rgba(15, 23, 42, 0.08);
@@ -140,10 +140,10 @@ body,
 }
 
 body {
-  font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  font-family: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-size: 13.5px;
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
   accent-color: var(--accent);
   overflow: hidden;
@@ -211,7 +211,7 @@ body {
 }
 
 .app-logo { width: 34px; height: 34px; border-radius: 10px; }
-.brand-cluster h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.035em; }
+.brand-cluster h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: .2px; }
 
 .menu-bar-center {
   display: flex;
@@ -228,8 +228,8 @@ body {
   align-items: center;
   gap: 6px;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text);
   background: var(--glass-pill);
   border: 1px solid var(--border);
@@ -300,10 +300,9 @@ body {
 }
 
 .popover-section-label {
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .5px;
   color: var(--text-faint);
   padding: 6px 10px 4px;
 }
@@ -321,7 +320,7 @@ body {
   justify-content: space-between;
   gap: 10px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text);
   background: transparent;
@@ -388,6 +387,8 @@ body {
   text-align: left;
   cursor: pointer;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .preset-card:hover {
@@ -479,7 +480,7 @@ body {
   gap: 6px;
   font: inherit;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--text-dim);
   background: var(--glass-shell);
   border: 1px solid var(--border);
@@ -893,8 +894,8 @@ body {
   background: transparent;
   color: var(--text-dim);
   font: inherit;
-  font-size: 11.5px;
-  font-weight: 550;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -905,7 +906,7 @@ body {
 }
 
 .nav-rail-btn.is-active {
-  color: var(--text);
+  color: var(--accent);
   background: var(--glass-pill-active);
   border-color: var(--border-strong);
   box-shadow:
@@ -976,9 +977,8 @@ body {
 
 .group-title {
   font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: .5px;
   color: var(--text-faint);
   margin: 10px 2px 4px;
 }
@@ -1007,14 +1007,13 @@ body {
 
 .help-text {
   font-size: 11.5px;
-  line-height: 1.58;
-  color: var(--text-dim);
+  line-height: 1.6;
+  color: var(--text-faint);
   margin: 4px 0 2px;
 }
 
 .help-text b {
-  color: var(--text);
-  font-weight: 600;
+  color: var(--text-dim);
 }
 
 .warn-text {
@@ -1053,8 +1052,8 @@ body {
   justify-content: center;
   gap: 7px;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   padding: 8px 16px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
@@ -1135,7 +1134,7 @@ body {
 
 .btn.big {
   padding: 12px 18px;
-  font-size: 13.5px;
+  font-size: 14px;
   border-radius: 16px;
   margin-top: 6px;
 }
@@ -1154,8 +1153,7 @@ body {
   border: 1px solid var(--border);
   color: var(--text-dim);
   font: inherit;
-  font-size: 11.5px;
-  font-weight: 550;
+  font-size: 12px;
   cursor: pointer;
   padding: 4px 10px;
   border-radius: 999px;
@@ -1178,7 +1176,7 @@ body {
 
 .quick-chip {
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-dim);
   background: var(--glass-pill);
@@ -1265,15 +1263,14 @@ body {
 .field-value {
   width: 52px;
   text-align: right;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
 .field-value.is-warn {
   color: var(--warn);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .text-input,
@@ -1281,7 +1278,7 @@ body {
   flex: 1;
   min-width: 0;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   background: var(--glass-input);
   border: 1px solid var(--border-strong);
@@ -1299,12 +1296,11 @@ body {
 
 .select-input option {
   background: #161a26;
-  color: #f3f5fa;
+  color: var(--text);
 }
 
 [data-theme='light'] .select-input option {
   background: #ffffff;
-  color: #141926;
 }
 
 /* ---------- 液态分段胶囊（Segmented） ---------- */
@@ -1335,7 +1331,7 @@ body {
   gap: 5px;
   font: inherit;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--text-dim);
   background: transparent;
   border: 1px solid transparent;
@@ -1351,7 +1347,7 @@ body {
 }
 
 .seg-btn.is-active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: var(--on-accent);
   box-shadow:
     0 4px 12px -2px var(--accent-glow),
@@ -1419,8 +1415,8 @@ body {
   align-items: center;
   font: inherit;
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
+  font-weight: 500;
+  color: var(--text-dim);
   background: transparent;
   border: none;
   border-radius: 15px;
@@ -1429,7 +1425,6 @@ body {
 }
 
 .collapsible-header .chev {
-  color: var(--text-dim);
   transition: transform 0.2s ease;
 }
 
@@ -1634,7 +1629,7 @@ body {
 }
 
 .mono-input {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: ui-monospace, Menlo, monospace;
 }
 
 /* ---------- 角度罗盘 ---------- */
@@ -1718,8 +1713,7 @@ body {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1831,7 +1825,7 @@ body {
 
 /* ---------- CSS 代码读数 ---------- */
 .css-readout {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: ui-monospace, Menlo, monospace;
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-dim);
@@ -1866,7 +1860,7 @@ body {
 
 .column-card-title {
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--accent);
 }
 
@@ -1917,8 +1911,8 @@ body {
 }
 
 .fill-indicator {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .fill-indicator.is-ok {
@@ -1930,9 +1924,9 @@ body {
 }
 
 .fill-indicator em {
-  color: var(--warn);
+  color: var(--danger);
   font-style: normal;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .fill-progress-track {
@@ -1962,18 +1956,19 @@ body {
 
 .poster-col-title {
   font-size: 12px;
-  font-weight: 650;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--text-dim);
   margin-bottom: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
+.poster-col-title strong { font-weight: inherit; }
+
 .poster-col-title span {
-  color: var(--text-dim);
-  font-weight: 500;
-  font-size: 11.5px;
+  color: var(--text-faint);
+  font-weight: 400;
 }
 
 .poster-slot-grid {
@@ -2048,12 +2043,12 @@ body {
   align-items: center;
   gap: 3px;
   color: var(--text-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
 .slot-empty-hint em {
-  font-size: 20px;
+  font-size: 22px;
   font-style: normal;
   line-height: 1;
   color: var(--text-dim);
@@ -2166,7 +2161,7 @@ body {
 .color-hex {
   flex: 1;
   text-align: right;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: ui-monospace, Menlo, monospace;
   font-size: 11.5px;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
@@ -2174,7 +2169,7 @@ body {
 
 /* ---------- 导出进度卡片与成品预览 ---------- */
 .status-bar {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-dim);
   padding: 9px 12px;
   background: var(--glass-input);
@@ -2279,7 +2274,7 @@ body {
 .glass-modal h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .glass-modal p {
@@ -2322,7 +2317,7 @@ body {
 .simple-content { padding: 4px 20px 16px; }
 .simple-content section { padding: 16px 0; }
 .simple-content section + section { border-top: 1px solid var(--border); }
-.simple-content h2 { margin: 0 0 12px; font-size: 14px; letter-spacing: .02em; }
+.simple-content h2 { margin: 0 0 12px; font-size: 11px; letter-spacing: .5px; font-weight: 600; color: var(--text-faint); }
 .simple-section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .simple-section-head h2 { margin: 0; }
 .simple-section-head .field-label { display: none; }
@@ -2341,15 +2336,17 @@ body {
   padding: 10px 0 0;
   font: inherit;
   cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .slots-toggle span { font-size: 17px; }
-.poster-slot .slot-empty-hint { border: 0; background: transparent; color: var(--text-dim); cursor: pointer; width: 100%; height: 100%; }
+.poster-slot .slot-empty-hint { border: 0; background: transparent; font-family: inherit; cursor: pointer; width: 100%; height: 100%; }
 .poster-slot:focus-within .slot-actions { opacity: 1; }
 .fill-progress-head, .upload-note, .export-feedback { color: var(--text-dim); font-size: 12px; }
 .upload-note { overflow-wrap: anywhere; }
 .upload-btn { border-color: var(--border-strong); }
 .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.preset-card { position: relative; min-width: 0; gap: 8px; font-size: 12px; color: var(--text); }
+.preset-card { position: relative; min-width: 0; gap: 8px; }
 .preset-swatch { position: relative; width: 34px; height: 25px; flex-shrink: 0; overflow: hidden; border-radius: 5px; }
 .preset-swatch::after {
   content: '';
@@ -2374,7 +2371,6 @@ body {
                     linear-gradient(155deg, var(--surface-2), transparent 48%, var(--surface-2));
   background-size: 16px 16px, 100% 100%;
 }
-.seg-btn.is-active { color: var(--text); background: var(--glass-pill-active); box-shadow: inset 0 1px 0 var(--rim-top), 0 1px 4px #0002; }
 button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .glass-popover { max-height: min(65dvh, 470px); overflow: auto; }
 @media (max-width: 900px), (max-height: 480px) {
@@ -2395,7 +2391,6 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
   .top-bar-right { grid-column: 1 / -1; justify-content: space-between; margin: 0; }
   .menu-bar-center { justify-self: end; }
   .brand-cluster { gap: 7px; margin: 0; }
-  .brand-cluster h1 { font-size: 15px; }
   .app-logo { width: 27px; height: 27px; }
   .glass-menu-trigger { gap: 4px; padding: 6px 8px; }
   .menu-dropdown-wrap { position: static; }

@@ -1,24 +1,7 @@
-// ============================================================
-//  灵感外观预设库 + Emby 媒体库常用分类文案快填模板
-//  一键套用完整配色、字体、装饰、投影组合，激发封面设计灵感。
-// ============================================================
-import type { LookPreset } from '../types';
-import {
-  defaultTextFill,
-  makeDefaultBgPicker,
-  makeDefaultCN,
-  makeDefaultDeco,
-  makeDefaultEN,
-  makeDefaultPosterShadow,
-} from '../defaults';
+import { makeDefaultBgPicker } from '../defaults';
+import { fillToCss } from '../render/fill';
+import type { BgPickerState } from '../types';
 import { fillFor } from '../utils/bgPicker';
-
-export interface ScenePreset {
-  id: string;
-  name: string;
-  preview: string;
-  look: Partial<LookPreset>;
-}
 
 export interface MediaTitleTemplate {
   id: string;
@@ -39,133 +22,33 @@ export const MEDIA_TITLE_TEMPLATES: MediaTitleTemplate[] = [
   { id: 'family', cn: '少儿家庭', en: 'FAMILY & KIDS' },
 ];
 
-function buildPreset(
-  meta: Omit<ScenePreset, 'look' | 'preview'>,
-  opts: {
-    picker: Partial<ReturnType<typeof makeDefaultBgPicker>>;
-    cn?: Partial<ReturnType<typeof makeDefaultCN>>;
-    en?: Partial<ReturnType<typeof makeDefaultEN>>;
-    deco?: Partial<ReturnType<typeof makeDefaultDeco>>;
-    textFill?: Partial<ReturnType<typeof defaultTextFill>>;
-    shadowBlur?: number;
-    posterShadow?: Partial<ReturnType<typeof makeDefaultPosterShadow>>;
-  },
-): ScenePreset {
-  const bgPicker = { ...makeDefaultBgPicker(), ...opts.picker };
-  const bgFill = fillFor(bgPicker);
-  const preview =
-    bgFill.mode === 'solid'
-      ? bgFill.c1
-      : `linear-gradient(135deg, ${bgFill.c1}, ${bgFill.c2})`;
-
-  return {
-    ...meta,
-    preview,
-    look: {
-      version: 1,
-      bgImageOn: false,
-      bgPicker,
-      bgFill,
-      cn: { ...makeDefaultCN(), ...opts.cn },
-      en: { ...makeDefaultEN(), ...opts.en },
-      deco: { ...makeDefaultDeco(), ...opts.deco },
-      textFill: { ...defaultTextFill(), ...opts.textFill },
-      shadowBlur: opts.shadowBlur ?? 0,
-      posterShadow: { ...makeDefaultPosterShadow(), ...opts.posterShadow },
-    },
-  };
+function backgroundPreset(id: string, name: string, settings: Partial<BgPickerState>) {
+  const picker = { ...makeDefaultBgPicker(), ...settings };
+  return { id, name, picker, preview: fillToCss(fillFor(picker)) };
 }
 
-export const SCENE_PRESETS: ScenePreset[] = [
-  buildPreset(
-    { id: 'ocean-cinema', name: '深海蓝影' },
-    {
-      picker: { mode: 'single', hue1: 217, hue2: 217, mood: 'standard', lightnessSpan: 43, angle: 90 },
-      cn: { text: '电影', fontId: 'fz-fengyasong', size: 40 },
-      en: { text: 'MOVIE', fontId: 'melete-ultralight', size: 10, trackPct: -10 },
-      posterShadow: { enabled: true, opacity: 32, angle: 180, distance: 6, blur: 12, spread: 0 },
-    },
-  ),
-  buildPreset(
-    { id: 'cyber-neon', name: '霓虹幻夜' },
-    {
-      picker: { mode: 'dual', hue1: 258, hue2: 192, mood: 'rich', lightnessSpan: 48, angle: 115 },
-      cn: { text: '动漫', fontId: 'douyin-meihao', size: 38 },
-      en: { text: 'ANIME', fontId: 'melete-light', size: 10, trackPct: 4 },
-      textFill: { mode: 'gradient', gradType: 'linear', c1: '#ffffff', c2: '#9beeff', angle: 120 },
-      shadowBlur: 8,
-      posterShadow: { enabled: true, opacity: 40, angle: 155, distance: 7, blur: 14, spread: 1 },
-    },
-  ),
-  buildPreset(
-    { id: 'golden-classic', name: '流金岁月' },
-    {
-      picker: { mode: 'dual', hue1: 24, hue2: 42, mood: 'standard', lightnessSpan: 46, angle: 105 },
-      cn: { text: '华语经典', fontId: 'fz-fengyasong', size: 32 },
-      en: { text: 'CLASSIC ARCHIVE', fontId: 'cormorant-garamond', size: 12, trackPct: 14, wrapWidth: 130 },
-      deco: { barOn: false, lineOn: true, linePos: 'below', lineWeight: 1, colorAuto: false, color: '#ffd485' },
-      textFill: { mode: 'solid', c1: '#fff6e6' },
-      posterShadow: { enabled: true, opacity: 35, angle: 180, distance: 6, blur: 12, spread: 0 },
-    },
-  ),
-  buildPreset(
-    { id: 'crimson-theater', name: '绯红剧场' },
-    {
-      picker: { mode: 'dual', hue1: 342, hue2: 14, mood: 'standard', lightnessSpan: 44, angle: 100 },
-      cn: { text: '剧集', fontId: 'youshe-yuan', size: 42 },
-      en: { text: 'TV SERIES', fontId: 'melete-regular', size: 9, trackPct: -6, wrapWidth: 120 },
-      posterShadow: { enabled: true, opacity: 34, angle: 170, distance: 6, blur: 11, spread: 0 },
-    },
-  ),
-  buildPreset(
-    { id: 'emerald-earth', name: '翡翠森境' },
-    {
-      picker: { mode: 'single', hue1: 156, hue2: 156, mood: 'soft', lightnessSpan: 42, angle: 95 },
-      cn: { text: '纪录片', fontId: 'fz-fengyasong', size: 34 },
-      en: { text: 'DOCUMENTARY', fontId: 'cormorant-garamond', size: 11, trackPct: 18, wrapWidth: 130 },
-      deco: { barOn: true, barWidth: 3, barGap: 4, lineOn: false, colorAuto: true },
-      textFill: { mode: 'solid', c1: '#f1fbf7' },
-      posterShadow: { enabled: true, opacity: 30, angle: 180, distance: 5, blur: 10, spread: 0 },
-    },
-  ),
-  buildPreset(
-    { id: 'obsidian-uhd', name: '曜石臻彩' },
-    {
-      picker: {
-        mode: 'single',
-        hue1: 225,
-        hue2: 225,
-        mood: 'soft',
-        lightnessSpan: 34,
-        angle: 125,
-        customStart: '#0f131d',
-        customEnd: '#2b354a',
-      },
-      cn: { text: '4K 影院', fontId: 'dingtalk-jinbuti', size: 34 },
-      en: { text: 'DOLBY VISION', fontId: 'melete-medium', size: 9, trackPct: -5, wrapWidth: 130 },
-      deco: { barOn: true, barWidth: 3, barGap: 3, colorAuto: false, color: '#f0c878' },
-      textFill: { mode: 'gradient', gradType: 'linear', c1: '#fff9eb', c2: '#e8bc66', angle: 135 },
-      posterShadow: { enabled: true, opacity: 50, angle: 180, distance: 8, blur: 16, spread: 1 },
-    },
-  ),
-  buildPreset(
-    { id: 'sakura-breeze', name: '樱花轻语' },
-    {
-      picker: { mode: 'dual', hue1: 318, hue2: 348, mood: 'soft', lightnessSpan: 38, angle: 90 },
-      cn: { text: '番剧', fontId: 'youshe-yuan', size: 42 },
-      en: { text: 'ANIMATION', fontId: 'melete-light', size: 9, trackPct: -8, wrapWidth: 125 },
-      textFill: { mode: 'solid', c1: '#ffffff' },
-      posterShadow: { enabled: true, opacity: 26, angle: 180, distance: 5, blur: 10, spread: 0 },
-    },
-  ),
-  buildPreset(
-    { id: 'mist-stage', name: '星光现场' },
-    {
-      picker: { mode: 'dual', hue1: 268, hue2: 305, mood: 'standard', lightnessSpan: 45, angle: 110 },
-      cn: { text: '演唱会', fontId: 'dingtalk-jinbuti', size: 36 },
-      en: { text: 'LIVE CONCERT', fontId: 'melete-regular', size: 9, trackPct: -6, wrapWidth: 130 },
-      shadowBlur: 6,
-      posterShadow: { enabled: true, opacity: 38, angle: 180, distance: 6, blur: 14, spread: 0 },
-    },
-  ),
+export const SCENE_PRESETS = [
+  backgroundPreset('ocean-cinema', '深海蓝影', {}),
+  backgroundPreset('cyber-neon', '霓虹幻夜', {
+    mode: 'dual', hue1: 258, hue2: 192, mood: 'rich', lightnessSpan: 48, angle: 115,
+  }),
+  backgroundPreset('golden-classic', '流金岁月', {
+    mode: 'dual', hue1: 24, hue2: 42, lightnessSpan: 46, angle: 105,
+  }),
+  backgroundPreset('crimson-theater', '绯红剧场', {
+    mode: 'dual', hue1: 342, hue2: 14, lightnessSpan: 44, angle: 100,
+  }),
+  backgroundPreset('emerald-earth', '翡翠森境', {
+    hue1: 156, hue2: 156, mood: 'soft', lightnessSpan: 42, angle: 95,
+  }),
+  backgroundPreset('obsidian-uhd', '曜石臻彩', {
+    hue1: 225, hue2: 225, mood: 'soft', lightnessSpan: 34, angle: 125,
+    customStart: '#0f131d', customEnd: '#2b354a',
+  }),
+  backgroundPreset('sakura-breeze', '樱花轻语', {
+    mode: 'dual', hue1: 318, hue2: 348, mood: 'soft', lightnessSpan: 38,
+  }),
+  backgroundPreset('mist-stage', '星光现场', {
+    mode: 'dual', hue1: 268, hue2: 305, lightnessSpan: 45, angle: 110,
+  }),
 ];
