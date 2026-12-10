@@ -12,20 +12,23 @@ import { drawPosterLayer } from './posters';
 import { drawTextOverlay } from './textOverlay';
 
 export function render(ctx: Ctx, s: RenderState, t: number): void {
-  const W = s.width;
-  const H = s.height;
-
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
   // 1. 背景
+  ctx.clearRect(0, 0, s.width, s.height);
   drawBackground(ctx, s);
+  drawMovingPosters(ctx, s, t);
+  drawTextOverlay(ctx, s);
+}
+
+export function drawMovingPosters(ctx: Ctx, s: RenderState, t: number): void {
 
   // 2. 海报滚动层（绕轴心旋转）
   //    旋转符号在实现层处理（手册 §10.2）：UI 的「倾斜角度」是顶部右倾度，
   //    Canvas Y 轴朝下，正角度即顺时针 = 顶部右倾，故直接用正角度。
-  const pivotX = (W * s.pivotXPct) / 100;
-  const pivotY = (H * s.pivotYPct) / 100;
+  const pivotX = (s.width * s.pivotXPct) / 100;
+  const pivotY = (s.height * s.pivotYPct) / 100;
   const tiltRad = (s.tiltDeg * Math.PI) / 180;
 
   ctx.save();
@@ -34,7 +37,4 @@ export function render(ctx: Ctx, s: RenderState, t: number): void {
   ctx.translate(-pivotX, -pivotY);
   drawPosterLayer(ctx, s, t);
   ctx.restore();
-
-  // 3. 文字层
-  drawTextOverlay(ctx, s);
 }
