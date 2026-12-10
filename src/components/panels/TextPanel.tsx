@@ -6,7 +6,6 @@
 //  · 文字颜色与实时 WCAG 对比度检测徽章
 // ============================================================
 import { MEDIA_TITLE_TEMPLATES } from '../../presets/scenePresets';
-import { fillToCss } from '../../render/fill';
 import { useStore } from '../../store/useStore';
 import type { FillValue, LinePos, TitleConfig } from '../../types';
 import { minFillContrast } from '../../utils/contrast';
@@ -16,7 +15,6 @@ import {
   ColorInput,
   GlassCard,
   GroupTitle,
-  HelpText,
   SectionHead,
   Segmented,
   Slider,
@@ -69,10 +67,9 @@ const TEXT_COLOR_PRESETS = [
 function TextColorEditor(props: {
   value: FillValue;
   accent: string;
-  pro: boolean;
   onChange: (patch: Partial<FillValue>) => void;
 }) {
-  const { value, accent, pro, onChange } = props;
+  const { value, accent, onChange } = props;
   const presets = [...TEXT_COLOR_PRESETS, { name: '主题同色相', c1: accent }];
 
   return (
@@ -107,19 +104,15 @@ function TextColorEditor(props: {
           <Slider label="渐变角度" value={value.angle} min={0} max={360} onChange={(angle) => onChange({ angle })} suffix="°" />
         </>
       )}
-      {pro && <div className="css-readout">{fillToCss(value)}</div>}
     </div>
   );
 }
 
 export function TextPanel() {
   const showText = useStore((s) => s.showText);
-  const dragTitles = useStore((s) => s.dragTitles);
   const cnText = useStore((s) => s.cn.text);
   const enText = useStore((s) => s.en.text);
-  const hasOffsets = useStore(
-    (s) => s.cn.offsetX !== 0 || s.cn.offsetY !== 0 || s.en.offsetX !== 0 || s.en.offsetY !== 0,
-  );
+
   const deco = useStore((s) => s.deco);
   const textFill = useStore((s) => s.textFill);
   const shadowBlur = useStore((s) => s.shadowBlur);
@@ -128,7 +121,6 @@ export function TextPanel() {
 
   const setField = useStore((s) => s.setField);
   const setTitleField = useStore((s) => s.setTitleField);
-  const resetTitleOffsets = useStore((s) => s.resetTitleOffsets);
   const setDeco = useStore((s) => s.setDeco);
   const setTextFill = useStore((s) => s.setTextFill);
   const pro = useStore((s) => s.uiMode === 'pro');
@@ -139,12 +131,11 @@ export function TextPanel() {
   return (
     <div className="panel">
       <GlassCard>
-        <Toggle label="显示封面标题文字" checked={showText} onChange={(v) => setField('showText', v)} />
-        {!showText && <HelpText>已隐藏文字层。开启后可编辑中文 / 英文标题、字体、装饰与发光效果。</HelpText>}
+        <Toggle label="显示标题" checked={showText} onChange={(v) => setField('showText', v)} />
 
         {showText && (
           <>
-            <GroupTitle>Emby 常用媒体库快填</GroupTitle>
+            <GroupTitle>媒体库分类</GroupTitle>
             <div className="quick-chips">
               {MEDIA_TITLE_TEMPLATES.map((tpl) => (
                 <button
@@ -162,24 +153,7 @@ export function TextPanel() {
               ))}
             </div>
 
-            {pro && (
-              <>
-                <SectionHead
-                  title="画布定位"
-                  actions={
-                    hasOffsets ? (
-                      <button type="button" className="link-btn" onClick={resetTitleOffsets}>
-                        复位 XY 偏移
-                      </button>
-                    ) : undefined
-                  }
-                />
-                <Toggle label="在预览舞台拖动标题" checked={dragTitles} onChange={(v) => setField('dragTitles', v)} />
-                <HelpText>
-                  开启后可直接在左侧舞台<b>拖拽中文 / 英文标题框</b>自由排版。
-                </HelpText>
-              </>
-            )}
+
           </>
         )}
       </GlassCard>
@@ -201,7 +175,7 @@ export function TextPanel() {
           {pro && (
             <GlassCard>
               <GroupTitle>英文副标题装饰</GroupTitle>
-              <Toggle label="左侧竖条锚点" checked={deco.barOn} onChange={(v) => setDeco({ barOn: v })} />
+              <Toggle label="左侧竖条" checked={deco.barOn} onChange={(v) => setDeco({ barOn: v })} />
               {deco.barOn && (
                 <>
                   <Slider label="竖条粗细" value={deco.barWidth} min={1} max={12} onChange={(v) => setDeco({ barWidth: v })} suffix="px" />
@@ -227,11 +201,7 @@ export function TextPanel() {
                     disabled={deco.colorAuto}
                     onChange={(v) => setDeco({ color: v, colorAuto: false })}
                   />
-                  {deco.colorAuto && (
-                    <HelpText>
-                      已智能提取同色相高亮色 <b>{decoColorShown.toUpperCase()}</b>，关闭开关即可手动挑色。
-                    </HelpText>
-                  )}
+
                 </>
               )}
             </GlassCard>
@@ -239,7 +209,7 @@ export function TextPanel() {
 
           <GlassCard>
             <SectionHead
-              title="文字颜色（中英共用）"
+              title="文字颜色"
               actions={
                 contrast !== null ? (
                   <span className={`contrast-badge ${contrast >= 4.5 ? 'is-good' : 'is-low'}`}>
@@ -248,12 +218,8 @@ export function TextPanel() {
                 ) : undefined
               }
             />
-            <TextColorEditor value={textFill} accent={decoColorShown} pro={pro} onChange={setTextFill} />
-            {contrast !== null && contrast < 4.5 && (
-              <div className="warn-text">
-                标题与背景对比度仅 {contrast.toFixed(1)}:1（推荐 ≥ 4.5:1），在小尺寸卡片上可能不易辨认。
-              </div>
-            )}
+            <TextColorEditor value={textFill} accent={decoColorShown} onChange={setTextFill} />
+
             {pro && (
               <>
                 <GroupTitle>文字发光 / 柔影</GroupTitle>

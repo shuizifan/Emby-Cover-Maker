@@ -74,14 +74,8 @@ export interface PosterShadowConfig {
   spread: number;
 }
 
-export type TabId =
-  | 'background'
-  | 'text'
-  | 'layout'
-  | 'columns'
-  | 'posters'
-  | 'animation'
-  | 'export';
+export const TAB_ORDER = ['posters', 'background', 'text', 'layout', 'columns', 'animation', 'export'] as const;
+export type TabId = (typeof TAB_ORDER)[number];
 
 /** 界面繁简模式：simple = 只露核心控件；pro = 展开全部高级自定义 */
 export type UiMode = 'simple' | 'pro';
@@ -182,6 +176,7 @@ export type DrawableImage = CanvasImageSource;
 
 /** 一张已上传的海报：预缩后的绘制源 + 面板槽位用的小缩略图 */
 export interface PosterAsset {
+  demo?: boolean;
   image: DrawableImage;
   /** 缩略图 object URL，移除海报时需 revoke */
   thumbUrl: string;

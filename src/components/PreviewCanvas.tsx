@@ -1,40 +1,29 @@
-// ============================================================
-//  空间预览舞台：
-//  · 支持「自适应放大 / 1:1 原始尺寸 / Emby 媒体库实景」三种视图无缝切换
-//  · 支持直接拖入本地图片文件批量填充海报槽位
-//  · 支持播放/暂停/逐帧步进与进度条拖拽（t 严格量化到 t = i/n）
-//  · 支持画布直接拖动中英标题、拖动旋转轴心、叠加三分构图参考线与文字边界
-// ============================================================
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 import { DEFAULTS } from '../defaults';
 import { frameCount, frameTime } from '../export/frameMath';
-import { render } from '../render/renderFrame';
+import { createPreviewRenderer } from '../render/previewRenderer';
 import { lastTitleBoxes, notifyFontsChanged, type TitleBox } from '../render/textOverlay';
-import { selectFillState, useStore } from '../store/useStore';
+import { useStore } from '../store/useStore';
 import type { StageViewMode } from '../types';
-import { filesToPosters } from '../utils/imageLoad';
+import { importPosters } from '../utils/imageLoad';
 import { publishPreviewTick } from '../utils/previewClock';
 import { Segmented } from './controls';
-import { IconGrid, IconMove, IconSparkles, IconTarget, IconUpload } from './icons';
+import { IconGrid, IconMove, IconTarget, IconUpload } from './icons';
 
 export function PreviewCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const startRef = useRef<number | null>(null);
-  const pausedFrameRef = useRef<number>(0);
-
-  const showPivot = useStore((s) => s.showPivot);
-  const dragTitles = useStore((s) => s.dragTitles);
-  const showGuides = useStore((s) => s.showGuides);
+  const pro = useStore((s) => s.uiMode === 'pro');
+  const showPivot = useStore((s) => s.uiMode === 'pro' && s.showPivot);
+  const dragTitles = useStore((s) => s.uiMode === 'pro' && s.showText && s.dragTitles && !s.showPivot);
+  const showGuides = useStore((s) => s.uiMode === 'pro' && s.showGuides);
   const stageView = useStore((s) => s.stageView);
-  const previewNonce = useStore((s) => s.previewNonce);
   const width = useStore((s) => s.width);
   const height = useStore((s) => s.height);
   const textAreaWidth = useStore((s) => s.textAreaWidth);
   const pivotXPct = useStore((s) => s.pivotXPct);
   const pivotYPct = useStore((s) => s.pivotYPct);
+  const titleVisible = useStore((s) => s.showText);
   const cnText = useStore((s) => s.cn.text);
   const hasTitleOffset = useStore(
     (s) => s.cn.offsetX !== 0 || s.cn.offsetY !== 0 || s.en.offsetX !== 0 || s.en.offsetY !== 0,
@@ -45,109 +34,100 @@ export function PreviewCanvas() {
   const resetTitleOffsets = useStore((s) => s.resetTitleOffsets);
   const resetPivot = useStore((s) => s.resetPivot);
   const uploadBatch = useStore((s) => s.uploadBatch);
-  const fillDemoPosters = useStore((s) => s.fillDemoPosters);
-
-  const { filled } = useStore(useShallow(selectFillState));
-
-  const [fitScale, setFitScale] = useState(2);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  const [dropIssue, setDropIssue] = useState('');
   const [draggingFiles, setDraggingFiles] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
 
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const recompute = () => {
-      const availW = wrap.clientWidth - 56;
-      const availH = wrap.clientHeight - 56;
-      if (availW <= 0 || availH <= 0) return;
-      const s = Math.max(0.5, Math.min(availW / width, availH / height));
-      setFitScale(s);
+      setStageSize({ width: wrap.clientWidth, height: wrap.clientHeight });
     };
     recompute();
     const ro = new ResizeObserver(recompute);
     ro.observe(wrap);
     return () => ro.disconnect();
-  }, [width, height]);
+  }, []);
 
-  // 重启预览：重置时间起点与暂停帧
-  useEffect(() => {
-    startRef.current = null;
-    pausedFrameRef.current = 0;
-  }, [previewNonce]);
-
-  // rAF 渲染循环（读 getState()，不订阅，避免每帧 React 重渲染）
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const paint = createPreviewRenderer(ctx);
     let raf = 0;
-    let lastError = '';
-    let lastState: unknown = null;
-    let lastFrame = -1;
+    let timer = 0;
+    let anchor: number | null = null;
+    let frame = 0;
+    let rendered = -1;
+    let scene = useStore.getState().getRenderState();
     let dirty = true;
-    let wasPlaying = true;
 
+    function stop() {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      raf = timer = 0;
+    }
+
+    function queue() {
+      if (!raf && !document.hidden && !useStore.getState().exportBusy) raf = requestAnimationFrame(draw);
+    }
+
+    function draw(now: number) {
+      raf = 0;
+      const s = useStore.getState();
+      const total = Math.max(1, frameCount(s.duration, s.fps));
+      const period = (s.duration * 1000) / total;
+      frame = Math.min(total - 1, s.scrubFrame ?? frame);
+      if (s.previewPlaying) {
+        anchor ??= now - frame * period;
+        const elapsed = Math.max(0, now - anchor);
+        frame = Math.floor(elapsed / period) % total;
+        timer = window.setTimeout(queue, period - (elapsed % period));
+      }
+      if (!dirty && rendered === frame) return;
+      rendered = frame;
+      dirty = false;
+      const t = frameTime(frame, total);
+      paint(scene, t);
+      publishPreviewTick(frame, total, t);
+    }
+
+    function refresh() {
+      stop();
+      dirty = true;
+      scene = useStore.getState().getRenderState();
+      queue();
+    }
+
+    const unsubscribe = useStore.subscribe((s, prev) => {
+      if (s.previewNonce !== prev.previewNonce) frame = 0;
+      else if (s.scrubFrame !== null) frame = s.scrubFrame;
+      if (
+        s.previewNonce !== prev.previewNonce ||
+        s.previewPlaying !== prev.previewPlaying ||
+        s.duration !== prev.duration ||
+        s.fps !== prev.fps ||
+        s.exportBusy !== prev.exportBusy
+      )
+        anchor = null;
+      if (!s.exportBusy || !prev.exportBusy) refresh();
+    });
+    const onVisibility = () => {
+      anchor = null;
+      refresh();
+    };
     const onFontsLoaded = () => {
       notifyFontsChanged();
-      dirty = true;
+      refresh();
     };
+    document.addEventListener('visibilitychange', onVisibility);
     document.fonts?.addEventListener('loadingdone', onFontsLoaded);
-
-    const loop = (ts: number) => {
-      raf = requestAnimationFrame(loop);
-
-      const store = useStore.getState();
-      if (store.exportBusy) return;
-
-      const n = Math.max(1, frameCount(store.duration, store.fps));
-      let frame: number;
-
-      if (!store.previewPlaying || store.scrubFrame !== null) {
-        wasPlaying = false;
-        const target =
-          store.scrubFrame !== null
-            ? Math.max(0, Math.min(n - 1, store.scrubFrame))
-            : Math.max(0, Math.min(n - 1, pausedFrameRef.current));
-        frame = target;
-        pausedFrameRef.current = frame;
-      } else {
-        if (!wasPlaying || startRef.current == null) {
-          const resumeFrame = Math.max(0, Math.min(n - 1, pausedFrameRef.current));
-          startRef.current = ts - (resumeFrame / n) * store.duration * 1000;
-          wasPlaying = true;
-        }
-        const elapsed = Math.max(0, (ts - startRef.current) / 1000);
-        frame = Math.min(n - 1, Math.floor(((elapsed % store.duration) / store.duration) * n));
-        pausedFrameRef.current = frame;
-      }
-
-      if (!dirty && frame === lastFrame && store === lastState) return;
-      dirty = false;
-      lastFrame = frame;
-      lastState = store;
-
-      const rs = store.getRenderState();
-      if (canvas.width !== rs.width) canvas.width = rs.width;
-      if (canvas.height !== rs.height) canvas.height = rs.height;
-      const t = frameTime(frame, n);
-
-      try {
-        render(ctx, rs, t);
-        lastError = '';
-      } catch (err) {
-        canvas.width = rs.width;
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg !== lastError) console.error('[preview] 渲染失败：', err);
-        lastError = msg;
-      }
-
-      publishPreviewTick(frame, n, t);
-    };
-
-    raf = requestAnimationFrame(loop);
+    queue();
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
+      unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibility);
       document.fonts?.removeEventListener('loadingdone', onFontsLoaded);
     };
   }, []);
@@ -162,15 +142,13 @@ export function PreviewCanvas() {
     const x = ((clientX - rect.left) / rect.width) * 100;
     const y = ((clientY - rect.top) / rect.height) * 100;
     const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
-    const set = useStore.getState().setField;
-    set('pivotXPct', clamp(x));
-    set('pivotYPct', clamp(y));
+    useStore.setState({ pivotXPct: clamp(x), pivotYPct: clamp(y) });
   };
 
   const onPivotDown = (e: React.PointerEvent) => {
     if (!showPivot) return;
     pivotDragRef.current = true;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     updatePivotFromEvent(e.clientX, e.clientY);
   };
   const onPivotMove = (e: React.PointerEvent) => {
@@ -180,7 +158,7 @@ export function PreviewCanvas() {
   const onPivotUp = (e: React.PointerEvent) => {
     pivotDragRef.current = false;
     try {
-      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
       /* ignore */
     }
@@ -241,7 +219,10 @@ export function PreviewCanvas() {
   const onStageDragOver = (e: React.DragEvent) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    if (!draggingFiles) setDraggingFiles(true);
+    if (!draggingFiles) {
+      setDropIssue('');
+      setDraggingFiles(true);
+    }
   };
 
   const onStageDragLeave = (e: React.DragEvent) => {
@@ -255,34 +236,14 @@ export function PreviewCanvas() {
     setDraggingFiles(false);
     const files = e.dataTransfer.files;
     if (!files || !files.length) return;
-    const { posters } = await filesToPosters(files);
-    if (posters.length > 0) {
-      uploadBatch(posters);
-    }
+    setDropIssue(await importPosters(Array.from(files), uploadBatch));
   };
 
-  const onQuickUpload = async (files: FileList | null) => {
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    if (!files || !files.length) return;
-    const { posters } = await filesToPosters(files);
-    if (posters.length > 0) uploadBatch(posters);
-  };
-
-  const onFillDemo = async () => {
-    if (demoLoading) return;
-    setDemoLoading(true);
-    try {
-      await fillDemoPosters(false);
-    } finally {
-      setDemoLoading(false);
-    }
-  };
-
-  // 计算当前视图缩放比例（保持同一棵 DOM 节点树，切换视图绝不卸载 canvas）
-  const effectiveScale =
-    stageView === 'actual' ? 1 : stageView === 'emby' ? 224 / Math.max(1, width) : fitScale;
-  const dispW = Math.round(width * effectiveScale);
-  const dispH = Math.round(height * effectiveScale);
+  const fitScale = Math.min((stageSize.width - 56) / width, (stageSize.height - 56) / height);
+  const shelfWidth = Math.min(224, stageSize.width - 104, ((stageSize.height - 132) * width) / height);
+  const effectiveScale = stageView === 'actual' ? 1 : stageView === 'emby' ? shelfWidth / width : fitScale;
+  const dispW = Math.max(1, Math.round(width * effectiveScale));
+  const dispH = Math.max(1, Math.round(height * effectiveScale));
   const textAreaPct = Math.max(0, Math.min(100, (textAreaWidth / Math.max(1, width)) * 100));
 
   return (
@@ -293,77 +254,80 @@ export function PreviewCanvas() {
           value={stageView}
           onChange={(v) => setField('stageView', v)}
           options={[
-            { value: 'fit', label: '自适应舞台', title: '按窗口空间自动最大化预览' },
-            { value: 'actual', label: `1:1 原寸 (${width}×${height})`, title: '查看导出 GIF 的真实物理像素大小' },
-            { value: 'emby', label: 'Emby 实景', title: '模拟在 Emby 首页「我的媒体」横向卡片架中的实际观感' },
+            { value: 'fit', label: '适应窗口' },
+            { value: 'actual', label: '原寸', title: `${width} × ${height}` },
+            { value: 'emby', label: 'Emby 实景' },
           ]}
         />
 
-        <div className="stage-tools-group">
-          <button
-            type="button"
-            className={`glass-chip ${dragTitles ? 'is-active' : ''}`}
-            onClick={() => setField('dragTitles', !dragTitles)}
-            title="开启后可直接在画布上拖动中文/英文标题位置"
-          >
-            <IconMove size={13} />
-            <span>拖标题</span>
-          </button>
-          {hasTitleOffset && (
+        {pro && (
+          <div className="stage-tools-group">
             <button
               type="button"
-              className="glass-chip is-subtle"
-              onClick={resetTitleOffsets}
-              title="将中文和英文标题的 XY 位移归零"
+              className={`glass-chip ${dragTitles ? 'is-active' : ''}`}
+              disabled={!titleVisible}
+              aria-pressed={dragTitles}
+              onClick={() => useStore.setState({ showPivot: false, dragTitles: !dragTitles })}
             >
-              复位文字偏移
+              <IconMove size={13} />
+              <span>拖标题</span>
             </button>
-          )}
+            {hasTitleOffset && (
+              <button type="button" className="glass-chip is-subtle" onClick={resetTitleOffsets}>
+                复位文字偏移
+              </button>
+            )}
 
-          <button
-            type="button"
-            className={`glass-chip ${showPivot ? 'is-active' : ''}`}
-            onClick={() => setField('showPivot', !showPivot)}
-            title="显示并在画布上直接拖动海报层旋转轴心"
-          >
-            <IconTarget size={13} />
-            <span>旋转轴心</span>
-          </button>
-          {showPivot && hasCustomPivot && (
             <button
               type="button"
-              className="glass-chip is-subtle"
-              onClick={resetPivot}
-              title="将旋转轴心恢复到默认 (40%, 90%)"
+              className={`glass-chip ${showPivot ? 'is-active' : ''}`}
+              aria-pressed={showPivot}
+              onClick={() => useStore.setState({ dragTitles: false, showPivot: !showPivot })}
             >
-              复位轴心
+              <IconTarget size={13} />
+              <span>旋转轴心</span>
             </button>
-          )}
+            {showPivot && hasCustomPivot && (
+              <button type="button" className="glass-chip is-subtle" onClick={resetPivot}>
+                复位轴心
+              </button>
+            )}
 
-          <button
-            type="button"
-            className={`glass-chip ${showGuides ? 'is-active' : ''}`}
-            onClick={() => setField('showGuides', !showGuides)}
-            title="显示三分构图辅助线与文字区宽度边界（仅预览可见，不进入导出 GIF）"
-          >
-            <IconGrid size={13} />
-            <span>参考线</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              className={`glass-chip ${showGuides ? 'is-active' : ''}`}
+              aria-pressed={showGuides}
+              onClick={() => setField('showGuides', !showGuides)}
+              title="参考线 (G)"
+            >
+              <IconGrid size={13} />
+              <span>参考线</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 主悬浮玻璃舞台 */}
       <div
         className={`preview-stage ${draggingFiles ? 'is-dragging-files' : ''}`}
+        data-view={stageView}
         ref={wrapRef}
         onDragOver={onStageDragOver}
         onDragLeave={onStageDragLeave}
         onDrop={onStageDrop}
       >
+        {dropIssue && (
+          <div role="status" className="drop-issue">
+            {dropIssue}
+            <button type="button" aria-label="关闭提示" onClick={() => setDropIssue('')}>
+              ×
+            </button>
+          </div>
+        )}
         {draggingFiles && (
           <div className="stage-drop-overlay">
             <IconUpload size={28} />
-            <span>松开鼠标，批量填入海报槽位</span>
+            <span>松开以添加海报</span>
           </div>
         )}
 
@@ -373,9 +337,8 @@ export function PreviewCanvas() {
             <div className="emby-shelf-header">
               <div className="emby-shelf-title">
                 <span className="emby-dot" />
-                <span>我的媒体 · Emby Home 实景预览</span>
+                <span>我的媒体</span>
               </div>
-              <span className="emby-shelf-hint">模拟媒体库卡片真实缩略比例</span>
             </div>
           )}
 
@@ -404,6 +367,7 @@ export function PreviewCanvas() {
                     onPointerDown={onTitleDown}
                     onPointerMove={onTitleMove}
                     onPointerUp={onTitleUp}
+                    onPointerCancel={onTitleUp}
                   />
                 )}
 
@@ -413,6 +377,7 @@ export function PreviewCanvas() {
                     onPointerDown={onPivotDown}
                     onPointerMove={onPivotMove}
                     onPointerUp={onPivotUp}
+                    onPointerCancel={onPivotUp}
                   >
                     <div className="pivot-marker" style={{ left: `${pivotXPct}%`, top: `${pivotYPct}%` }} />
                   </div>
@@ -426,7 +391,11 @@ export function PreviewCanvas() {
                 <div className="emby-card-item">
                   <div
                     className="emby-ghost-card"
-                    style={{ background: 'linear-gradient(115deg, #2d1636 0%, #7d2d5c 100%)' }}
+                    style={{
+                      width: dispW,
+                      height: dispH,
+                      background: 'linear-gradient(115deg, #2d1636 0%, #7d2d5c 100%)',
+                    }}
                   >
                     <strong>剧集</strong>
                     <span>TV SERIES</span>
@@ -438,7 +407,11 @@ export function PreviewCanvas() {
                 <div className="emby-card-item">
                   <div
                     className="emby-ghost-card"
-                    style={{ background: 'linear-gradient(115deg, #132c2b 0%, #2a786c 100%)' }}
+                    style={{
+                      width: dispW,
+                      height: dispH,
+                      background: 'linear-gradient(115deg, #132c2b 0%, #2a786c 100%)',
+                    }}
                   >
                     <strong>纪录片</strong>
                     <span>DOCUMENTARY</span>
@@ -451,38 +424,6 @@ export function PreviewCanvas() {
             )}
           </div>
         </div>
-
-        {/* 空槽位快捷上手胶囊 */}
-        {filled === 0 && (
-          <div className="stage-onboarding-pill">
-            <span>当前为占位色块（可拖拽图片到此）</span>
-            <button
-              type="button"
-              className="pill-mini-btn"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <IconUpload size={12} />
-              <span>上传海报</span>
-            </button>
-            <button
-              type="button"
-              className="pill-mini-btn is-accent"
-              onClick={onFillDemo}
-              disabled={demoLoading}
-            >
-              <IconSparkles size={12} />
-              <span>{demoLoading ? '生成中…' : '一键示例海报'}</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              onChange={(e) => onQuickUpload(e.target.files)}
-            />
-          </div>
-        )}
       </div>
     </>
   );

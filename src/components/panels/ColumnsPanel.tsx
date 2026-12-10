@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import type { Direction } from '../../types';
-import { GlassCard, GroupTitle, HelpText, SectionHead, Segmented, Slider, Toggle } from '../controls';
+import { GlassCard, GroupTitle, SectionHead, Segmented, Slider, Toggle } from '../controls';
 
 export function ColumnsPanel() {
   const cols = useStore((s) => s.cols);
@@ -29,7 +29,7 @@ export function ColumnsPanel() {
     <div className="panel">
       <GlassCard>
         <SectionHead
-          title={`批量列控制（共 ${cols} 列）`}
+          title={`列设置 · ${cols} 列`}
           actions={
             cols > 1 ? (
               <button
@@ -57,17 +57,11 @@ export function ColumnsPanel() {
             ↓↓↓ 全部向下
           </button>
         </div>
-        <HelpText>各列参数独立；海报多的列滚得更快，但所有列会在循环终点精准同时归位。</HelpText>
 
         {pro && (
           <>
             <GroupTitle>速度步进模式</GroupTitle>
             <Toggle label="解锁 0.1× 精细速度" checked={fineSpeed} onChange={setFineSpeedMode} />
-            <HelpText>
-              {fineSpeed
-                ? '已解锁小数倍率；注意非整数倍率会让循环接缝处跳帧。'
-                : '默认锁定整数倍率（1×~5×），确保 100% 像素级无缝循环。'}
-            </HelpText>
           </>
         )}
       </GlassCard>
@@ -112,11 +106,7 @@ export function ColumnsPanel() {
                   />
                 </>
               )}
-              {pro && speedWarn && (
-                <div className="warn-text">
-                  速度为非整数（{c.speed}×）时，该列在 GIF 首尾循环点将无法无缝闭合。建议使用整数倍率。
-                </div>
-              )}
+
             </div>
           );
         })}

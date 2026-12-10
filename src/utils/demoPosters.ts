@@ -233,6 +233,7 @@ export async function generateDemoPosters(count: number, offset = 0): Promise<Po
     const thumbUrl = await canvasToThumbUrl(image);
     out.push({
       image,
+      demo: true,
       thumbUrl,
       name: `demo-${idx + 1}-${theme.title.toLowerCase().replace(/\s+/g, '-')}.webp`,
     });

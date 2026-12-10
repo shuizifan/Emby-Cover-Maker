@@ -24,6 +24,7 @@ export function Slider(props: {
       <span className="field-label">{label}</span>
       <input
         type="range"
+        aria-label={label}
         className="liquid-range"
         style={rangeStyle(value, min, max)}
         min={min}
@@ -53,6 +54,7 @@ export function Segmented<T extends string>(props: {
           key={o.value}
           type="button"
           title={o.title}
+          aria-pressed={props.value === o.value}
           className={`seg-btn ${props.value === o.value ? 'is-active' : ''}`}
           onClick={() => props.onChange(o.value)}
         >
@@ -101,6 +103,7 @@ export function Toggle(props: { label: string; checked: boolean; onChange: (v: b
       <button
         type="button"
         role="switch"
+        aria-label={props.label}
         aria-checked={props.checked}
         className={`switch ${props.checked ? 'on' : ''}`}
         onClick={() => props.onChange(!props.checked)}
@@ -117,6 +120,7 @@ export function TextField(props: { label: string; value: string; onChange: (v: s
       <span className="field-label">{props.label}</span>
       <input
         type="text"
+        aria-label={props.label}
         className="text-input"
         value={props.value}
         placeholder={props.placeholder}
@@ -130,7 +134,7 @@ export function Collapsible(props: { title: string; defaultOpen?: boolean; child
   const [open, setOpen] = useState(props.defaultOpen ?? false);
   return (
     <div className={`collapsible ${open ? 'open' : 'closed'}`}>
-      <button type="button" className="collapsible-header" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="collapsible-header" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span>{props.title}</span>
         <span className="chev" aria-hidden="true">▾</span>
       </button>
@@ -154,10 +158,6 @@ export function SectionHead(props: { title: string; actions?: ReactNode }) {
 
 export function GroupTitle({ children }: { children: ReactNode }) {
   return <div className="group-title">{children}</div>;
-}
-
-export function HelpText({ children }: { children: ReactNode }) {
-  return <div className="help-text">{children}</div>;
 }
 
 /**
@@ -226,6 +226,7 @@ export function SliderNum(props: {
       <span className="field-label">{label}</span>
       <input
         type="range"
+        aria-label={label}
         className="liquid-range"
         style={rangeStyle(value, min, max)}
         min={min}
@@ -249,6 +250,7 @@ export function ColorInput(props: { label: string; value: string; onChange: (v: 
       <span className="field-label">{props.label}</span>
       <input
         type="color"
+        aria-label={props.label}
         className="color-input"
         value={props.value}
         disabled={props.disabled}

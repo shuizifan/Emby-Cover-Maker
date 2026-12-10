@@ -3,7 +3,7 @@
 // ============================================================
 import { FPS_OPTIONS, frameCount } from '../../export/frameMath';
 import { useStore } from '../../store/useStore';
-import { GlassCard, GroupTitle, HelpText, Segmented, Slider } from '../controls';
+import { GlassCard, GroupTitle, Segmented, Slider } from '../controls';
 
 const TILT_PRESETS = [
   { deg: 0, label: '0° 垂直' },
@@ -25,7 +25,6 @@ export function AnimationPanel() {
   const tiltDeg = useStore((s) => s.tiltDeg);
   const pivotXPct = useStore((s) => s.pivotXPct);
   const pivotYPct = useStore((s) => s.pivotYPct);
-  const showPivot = useStore((s) => s.showPivot);
 
   const setField = useStore((s) => s.setField);
   const pro = useStore((s) => s.uiMode === 'pro');
@@ -49,7 +48,6 @@ export function AnimationPanel() {
           ))}
         </div>
         <Slider label="顶部右倾" value={tiltDeg} min={0} max={30} onChange={(v) => setField('tiltDeg', v)} suffix="°" />
-        <HelpText>倾斜只作用于海报滚动列，背景与标题文字始终保持稳固水平。</HelpText>
       </GlassCard>
 
       {pro && (
@@ -67,10 +65,9 @@ export function AnimationPanel() {
               />
             </div>
             <div className="readonly-row">
-              <span>总导出帧数（时长 × 帧率）</span>
+              <span>总帧数</span>
               <b>{frames} 帧</b>
             </div>
-            <HelpText>GIF 帧延时最小单位为 1/100 秒，仅提供可整除 100 的三档帧率以确保成片时长零误差。</HelpText>
           </GlassCard>
 
           <GlassCard>
@@ -93,13 +90,6 @@ export function AnimationPanel() {
             <Slider label="轴心 X" value={pivotXPct} min={0} max={100} onChange={(v) => setField('pivotXPct', v)} suffix="%" />
             <Slider label="轴心 Y" value={pivotYPct} min={0} max={100} onChange={(v) => setField('pivotYPct', v)} suffix="%" />
 
-            <button
-              type="button"
-              className={`btn btn-soft full ${showPivot ? 'is-active' : ''}`}
-              onClick={() => setField('showPivot', !showPivot)}
-            >
-              {showPivot ? '隐藏舞台轴心准星' : '在预览舞台上直接拖拽轴心'}
-            </button>
           </GlassCard>
         </>
       )}

@@ -11,7 +11,7 @@ import { hexToRgbObj, normalizeHex, rgbObjToHex, rgbToHsl } from '../../utils/co
 import { fileToBackground } from '../../utils/imageLoad';
 import { AngleDial } from '../AngleDial';
 import { ColorPopover } from '../ColorPopover';
-import { Collapsible, GlassCard, GroupTitle, HelpText, SectionHead, Segmented, Toggle } from '../controls';
+import { Collapsible, GlassCard, GroupTitle, Segmented, Toggle } from '../controls';
 
 const PRESETS = [
   { hue: 10, name: '日落珊瑚' },
@@ -36,11 +36,11 @@ function hueGap(h1: number, h2: number): number {
   return d > 180 ? 360 - d : d;
 }
 
-function lightnessStatus(span: number): { kind: 'weak' | 'safe' | 'strong' | 'danger'; text: string } {
-  if (span < 20) return { kind: 'weak', text: '层次偏弱，接近纯色' };
-  if (span <= 55) return { kind: 'safe', text: '安全范围，层次自然柔和' };
-  if (span <= 65) return { kind: 'strong', text: '对比偏强，注意避免抢走海报焦点' };
-  return { kind: 'danger', text: '高危跨度，渐变过陡容易突兀' };
+function lightnessStatus(span: number) {
+  if (span < 20) return 'weak';
+  if (span <= 55) return 'safe';
+  if (span <= 65) return 'strong';
+  return 'danger';
 }
 
 function presetCss(hue: number, state: BgPickerState): string {
@@ -62,11 +62,11 @@ function warningsForCustom(state: BgPickerState): string[] {
   const warnings: string[] = [];
   if (gap > 120) {
     const safe = hslToHex(eH.h, MOOD.standard.sd, lightnessPair(43).dark);
-    warnings.push(`色相跨度 ${Math.round(gap)}° 偏大，建议起始色靠近 ${safe}。`);
+    warnings.push(`色相差 ${Math.round(gap)}° · 参考色 ${safe}`);
   }
-  if (sH.s < 0.15) warnings.push(`起始色饱和度 ${Math.round(sH.s * 100)}%，可能显得褪色。`);
-  if (eH.s < 0.15) warnings.push(`结束色饱和度 ${Math.round(eH.s * 100)}%，可能显得褪色。`);
-  if (Math.abs(sH.l - eH.l) < 0.15) warnings.push(`深浅差异不足 ${Math.round(Math.abs(sH.l - eH.l) * 100)}%，渐变会不明显。`);
+  if (sH.s < 0.15) warnings.push(`起始色饱和度 ${Math.round(sH.s * 100)}%`);
+  if (eH.s < 0.15) warnings.push(`结束色饱和度 ${Math.round(eH.s * 100)}%`);
+  if (Math.abs(sH.l - eH.l) < 0.15) warnings.push(`深浅差异不足 ${Math.round(Math.abs(sH.l - eH.l) * 100)}%`);
   return warnings;
 }
 
@@ -79,8 +79,8 @@ function warningForDual(state: BgPickerState): string {
   const mid = rgbObjToHex({ r: (s.r + e.r) / 2, g: (s.g + e.g) / 2, b: (s.b + e.b) / 2 });
   const midHsl = rgbToHsl(hexToRgbObj(mid));
   const gap = hueGap(state.hue1, state.hue2);
-  if (gap > 100 && midHsl.s < 0.25) return `色相差 ${Math.round(gap)}°，中点饱和度仅 ${Math.round(midHsl.s * 100)}%，中段会偏灰。`;
-  if (gap > 100) return `色相差 ${Math.round(gap)}°，已经进入双色相临界区。`;
+  if (gap > 100 && midHsl.s < 0.25) return `色相差 ${Math.round(gap)}° · 中点饱和度 ${Math.round(midHsl.s * 100)}%`;
+  if (gap > 100) return `色相差 ${Math.round(gap)}°`;
   return '';
 }
 
@@ -94,6 +94,7 @@ function HueSlider(props: { label: string; value: number; onChange: (v: number) 
       <div className="bg-hue-wrap">
         <div className="bg-hue-rainbow" />
         <input
+          aria-label={props.label}
           type="range"
           min={0}
           max={360}
@@ -114,7 +115,8 @@ function LightnessSlider(props: { value: number; onChange: (v: number) => void }
         <b>{props.value}</b>
       </div>
       <input
-        className={`bg-lightness-range is-${status.kind}`}
+        aria-label="明暗层次跨度"
+        className={`bg-lightness-range is-${status}`}
         type="range"
         min={10}
         max={75}
@@ -128,7 +130,6 @@ function LightnessSlider(props: { value: number; onChange: (v: number) => void }
         <span className="risk-danger" />
         <i style={{ left: `${((props.value - 10) / 65) * 100}%` }} />
       </div>
-      <div className={`risk-label is-${status.kind}`}>{status.text}</div>
     </div>
   );
 }
@@ -139,14 +140,11 @@ export function BackgroundPanel() {
   const bgFill = useStore((s) => s.bgFill);
   const setBgPicker = useStore((s) => s.setBgPicker);
   const setBgImage = useStore((s) => s.setBgImage);
-  const getLook = useStore((s) => s.getLook);
-  const applyLook = useStore((s) => s.applyLook);
   const pro = useStore((s) => s.uiMode === 'pro');
 
   const imgRef = useRef<HTMLInputElement>(null);
-  const importRef = useRef<HTMLInputElement>(null);
 
-  const cssText = picker.mode === 'image' ? '/* 图片背景 */' : fillToCss(bgFill);
+  const cssText = picker.mode === 'image' ? '' : fillToCss(bgFill);
   const dualWarning = warningForDual(picker);
   const customWarnings = warningsForCustom(picker);
   const currentColors = colorsFor(picker);
@@ -168,45 +166,10 @@ export function BackgroundPanel() {
     }
   };
 
-  const onExport = () => {
-    const blob = new Blob([JSON.stringify(getLook(), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `cover-look-${Date.now()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-  };
-
-  const onImport = async (file: File | undefined) => {
-    if (importRef.current) importRef.current.value = '';
-    if (!file) return;
-    try {
-      applyLook(JSON.parse(await file.text()));
-    } catch (err) {
-      alert(`外观文件导入失败：${err instanceof SyntaxError ? '不是有效的 JSON' : err instanceof Error ? err.message : String(err)}`);
-    }
-  };
-
   return (
     <div className="panel">
       <GlassCard>
-        <SectionHead
-          title="背景模式"
-          actions={
-            pro ? (
-              <>
-                <button type="button" className="link-btn" onClick={() => importRef.current?.click()}>
-                  导入外观
-                </button>
-                <button type="button" className="link-btn" onClick={onExport}>
-                  导出外观
-                </button>
-              </>
-            ) : undefined
-          }
-        />
-        <input ref={importRef} type="file" accept="application/json" hidden onChange={(e) => onImport(e.target.files?.[0])} />
+        <GroupTitle>背景模式</GroupTitle>
 
         <Segmented<BgPickerMode>
           full
@@ -247,10 +210,9 @@ export function BackgroundPanel() {
         {picker.mode === 'image' && (
           <div className="inline-upload">
             <button type="button" className="btn btn-soft full" onClick={() => imgRef.current?.click()}>
-              {hasBgImage ? '更换背景图片（cover 铺满）' : '选择背景图片（cover 铺满）'}
+              {hasBgImage ? '更换背景图片' : '选择背景图片'}
             </button>
             <input ref={imgRef} type="file" accept="image/*" hidden onChange={(e) => onPickImage(e.target.files?.[0])} />
-            <HelpText>{hasBgImage ? '已加载自定义背景图片（刷新页面后不保留本地图片）' : '未选择图片时会显示占位斜纹底色'}</HelpText>
           </div>
         )}
       </GlassCard>
@@ -296,7 +258,7 @@ export function BackgroundPanel() {
 
             {pro && (
               <>
-                <GroupTitle>色彩调子（饱和度平衡）</GroupTitle>
+                <GroupTitle>饱和度</GroupTitle>
                 <Segmented<BgMood>
                   full
                   value={picker.mood}
@@ -339,19 +301,18 @@ export function BackgroundPanel() {
                     ))}
                   </div>
                 </>
-              ) : (
-                <HelpText>径向渐变从画布中心向外柔和扩散，无需设定方向角度。</HelpText>
-              )}
+              ) : null}
             </GlassCard>
           )}
 
           {pro && (
-            <Collapsible title="完全自定义色值（高级）">
+            <Collapsible title="自定义色值">
               <ColorPopover
                 label={picker.mode === 'solid' ? '纯色' : '起始色'}
                 value={picker.customStart}
                 fallback={currentColors.start}
-                placeholder="留空按公式生成"
+                allowEmpty
+                placeholder="自动"
                 onChange={(customStart) => patchPicker({ customStart })}
               />
               {picker.mode !== 'solid' && (
@@ -359,7 +320,8 @@ export function BackgroundPanel() {
                   label="结束色"
                   value={picker.customEnd}
                   fallback={currentColors.end ?? currentColors.start}
-                  placeholder="留空按公式生成"
+                  allowEmpty
+                placeholder="自动"
                   onChange={(customEnd) => patchPicker({ customEnd })}
                 />
               )}
@@ -382,7 +344,6 @@ export function BackgroundPanel() {
         </>
       )}
 
-      {pro && <div className="css-readout">background: {cssText};</div>}
     </div>
   );
 }

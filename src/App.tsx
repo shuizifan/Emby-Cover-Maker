@@ -1,33 +1,30 @@
-// ============================================================
-//  应用空间外壳：
-//  · 动态流光底幕（随当前封面背景色相平滑呼吸折射）
-//  · 顶部悬浮液态玻璃菜单栏（TopMenuBar）
-//  · 左侧空间预览舞台（PreviewCanvas）+ 底部播控时间轴坞（Toolbar）
-//  · 右侧双区悬浮检视器（纵向图标导航坞 + 参数面板 Tabs）
-//  · 全局快捷键：Space 播放/暂停，←/→ 逐帧，G 参考线，1~7 切面板
-// ============================================================
-import { useEffect, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { PreviewCanvas } from './components/PreviewCanvas';
-import { Tabs, TAB_ORDER } from './components/Tabs';
+import { SimplePanel } from './components/panels/SimplePanel';
+import { TAB_ORDER } from './types';
 import { Toolbar } from './components/Toolbar';
 import { TopMenuBar } from './components/TopMenuBar';
 import { requestFont } from './fonts/loadFonts';
 import { fontFamilyOf, getFontsVersion, subscribeFonts } from './fonts/registry';
 import { useStore } from './store/useStore';
 
+const Tabs = lazy(() => import('./components/Tabs'));
+
 /** 按需加载标题当前用到的字体（切换字体 / 字重 / 用户字体清单到达时触发） */
 function useTitleFonts() {
   const fontsVersion = useSyncExternalStore(subscribeFonts, getFontsVersion);
   const cnFont = useStore((s) => (s.showText ? `${s.cn.weight} 16px ${fontFamilyOf(s.cn.fontId)}` : ''));
   const enFont = useStore((s) => (s.showText ? `${s.en.weight} 16px ${fontFamilyOf(s.en.fontId)}` : ''));
+  const cnText = useStore((s) => s.cn.text);
+  const enText = useStore((s) => s.en.upper ? s.en.text.toUpperCase() : s.en.text);
   useEffect(() => {
-    const { cn, en } = useStore.getState();
-    if (cnFont) requestFont(cnFont, cn.text);
-    if (enFont) requestFont(enFont, en.upper ? en.text.toUpperCase() : en.text);
-  }, [cnFont, enFont, fontsVersion]);
+    if (cnFont) requestFont(cnFont, cnText);
+    if (enFont) requestFont(enFont, enText);
+  }, [cnFont, enFont, cnText, enText, fontsVersion]);
 }
 
 export default function App() {
+  const simple = useStore((s) => s.uiMode === 'simple');
   const uiTheme = useStore((s) => s.uiTheme);
   const ambientGlow = useStore((s) => s.ambientGlow);
   const c1 = useStore((s) => s.bgFill.c1);
@@ -59,11 +56,12 @@ export default function App() {
   // 全局工作台键盘快捷键（输入框聚焦时不拦截）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.defaultPrevented || e.isComposing || document.querySelector('.glass-popover') || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
-        (target.tagName === 'INPUT' ||
+        ((e.code === 'Space' && !!target.closest('button, a, summary')) ||
+          target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable)
@@ -71,7 +69,7 @@ export default function App() {
         return;
       }
       const s = useStore.getState();
-      if (s.exportBusy) return;
+      if (s.exportBusy || (e.repeat && e.code === 'Space')) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -82,10 +80,10 @@ export default function App() {
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         s.stepPreviewFrame(1);
-      } else if (e.key === 'g' || e.key === 'G') {
+      } else if (s.uiMode === 'pro' && e.key.toLowerCase() === 'g') {
         e.preventDefault();
         s.setField('showGuides', !s.showGuides);
-      } else if (e.key >= '1' && e.key <= '7') {
+      } else if (s.uiMode === 'pro' && e.key >= '1' && e.key <= '7') {
         const tab = TAB_ORDER[Number(e.key) - 1];
         if (tab) s.setField('activeTab', tab);
       }
@@ -96,12 +94,7 @@ export default function App() {
 
   return (
     <>
-      <div className={`liquid-ambient ${ambientGlow ? '' : 'is-muted'}`} aria-hidden="true">
-        <div className="ambient-orb orb-1" />
-        <div className="ambient-orb orb-2" />
-        <div className="ambient-orb orb-3" />
-      </div>
-
+      <div className={`liquid-ambient ${ambientGlow ? '' : 'is-muted'}`} aria-hidden="true" />
       <div className="app-shell">
         <TopMenuBar />
         <main className="workspace-grid">
@@ -109,7 +102,11 @@ export default function App() {
             <PreviewCanvas />
             <Toolbar />
           </section>
-          <Tabs />
+          {simple ? <SimplePanel /> : (
+            <Suspense fallback={<aside className="inspector-shell" aria-busy="true" />}>
+              <Tabs />
+            </Suspense>
+          )}
         </main>
       </div>
     </>

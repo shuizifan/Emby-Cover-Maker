@@ -4,7 +4,7 @@
 //  所有参数完全独立，唯一只读派生：海报高 = 海报宽 × 1.5。
 // ============================================================
 import { useStore } from '../../store/useStore';
-import { GlassCard, GroupTitle, HelpText, Slider } from '../controls';
+import { GlassCard, GroupTitle, Slider } from '../controls';
 
 const CANVAS_PRESETS = [
   { label: '320×180 默认', w: 320, h: 180 },
@@ -49,18 +49,14 @@ export function LayoutPanel() {
         )}
 
         <div className="readonly-row">
-          <span>海报高度（2:3 自动锁定）</span>
+          <span>海报高度</span>
           <b>{posterH.toFixed(1)} px</b>
         </div>
         <div className="readonly-row">
-          <span>单列可见海报数（黄金值 ≈ 1.7）</span>
+          <span>单列可见海报</span>
           <b>{perCol} 张</b>
         </div>
-        {perColValue > 2.5 && (
-          <div className="warn-text">
-            海报偏小：当前每列约露出 {perCol} 张，会削弱「斜播大海报」的视觉冲击力。建议调大海报宽度使其接近 1.7 张。
-          </div>
-        )}
+
       </GlassCard>
 
       {pro && (
@@ -83,9 +79,6 @@ export function LayoutPanel() {
           </div>
           <Slider label="画布宽度" value={width} min={160} max={640} step={10} onChange={(v) => setField('width', v)} suffix="px" />
           <Slider label="画布高度" value={height} min={90} max={360} step={10} onChange={(v) => setField('height', v)} suffix="px" />
-          <HelpText>
-            <b>参数完全解耦</b>：改画布宽高不会偷偷缩放海报尺寸；超出画布边缘的部分在旋转滚动时自然裁切。
-          </HelpText>
         </GlassCard>
       )}
     </div>

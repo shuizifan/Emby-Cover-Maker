@@ -37,12 +37,10 @@ import {
   makeDefaultPosterShadow,
 } from '../defaults';
 import { fontFamilyOf } from '../fonts/registry';
-import { exportGif } from '../export/exportGif';
 import { frameCount } from '../export/frameMath';
 import { ensureTitleFonts } from '../fonts/loadFonts';
 import { notifyFontsChanged } from '../render/textOverlay';
 import { fillFor, reconcilePicker } from '../utils/bgPicker';
-import { generateDemoPosters } from '../utils/demoPosters';
 import { releasePoster } from '../utils/imageLoad';
 import { getPreviewTick } from '../utils/previewClock';
 import { sanitizeLook, sanitizePersisted, type PersistedData } from './sanitize';
@@ -132,7 +130,7 @@ interface StoreState extends ScalarState {
 
   uploadToSlot: (globalIndex: number, poster: PosterAsset) => void;
   /** 按顺序填空槽，返回溢出丢弃的张数 */
-  uploadBatch: (posters: PosterAsset[]) => number;
+  uploadBatch: (posters: PosterAsset[], replaceDemos?: boolean) => number;
   /** 一键生成电影感示例海报填入空槽（或替换全部），返回实际填入张数 */
   fillDemoPosters: (overwriteAll?: boolean) => Promise<number>;
   removePoster: (globalIndex: number) => void;
@@ -317,12 +315,6 @@ function resizeSlots(arr: Slots, len: number): Slots {
 
 const releaseAll = (postersByCol: Slots[]) => postersByCol.forEach((arr) => arr.forEach(releasePoster));
 
-function totalSlotsOf(columns: Column[], cols: number): number {
-  let n = 0;
-  for (let c = 0; c < cols && c < columns.length; c++) n += columns[c].count;
-  return n;
-}
-
 function locate(globalIndex: number, columns: Column[], cols: number): { col: number; i: number } | null {
   if (globalIndex < 0) return null;
   let base = 0;
@@ -468,44 +460,47 @@ export const useStore = create<StoreState>()(
         });
       },
 
-      uploadBatch: (imgs) => {
+      uploadBatch: (imgs, replaceDemos = false) => {
         const { columns, postersByCol, cols } = get();
         const posters = postersByCol.map((arr) => arr.slice());
-        let cursor = 0;
-        let overflow = 0;
-        const total = totalSlotsOf(columns, cols);
-        for (const img of imgs) {
-          let placed = false;
-          while (cursor < total) {
-            const loc = locate(cursor, columns, cols);
-            cursor++;
-            if (loc && posters[loc.col][loc.i] == null) {
-              posters[loc.col][loc.i] = img;
-              placed = true;
-              break;
-            }
-          }
-          if (!placed) {
-            overflow++;
-            releasePoster(img);
+        const empty = [];
+        const demos = [];
+        for (let col = 0; col < cols; col++) {
+          for (let i = 0; i < columns[col].count; i++) {
+            const asset = posters[col][i];
+            if (!asset) empty.push({ col, i });
+            else if (asset.demo) demos.push({ col, i });
           }
         }
-        set({ postersByCol: posters });
-        return overflow;
+        const targets = [...empty, ...demos];
+        let added = 0;
+        for (const img of imgs) {
+          const loc = targets[added];
+          if (!loc || (img.demo && posters[loc.col][loc.i] && !replaceDemos)) {
+            releasePoster(img);
+            continue;
+          }
+          releasePoster(posters[loc.col][loc.i]);
+          posters[loc.col][loc.i] = img;
+          added++;
+        }
+        if (added) set({ postersByCol: posters });
+        return imgs.length - added;
       },
 
       fillDemoPosters: async (overwriteAll = false) => {
         const s = get();
-        const { total, missing } = selectFillState(s);
-        const need = overwriteAll ? total : missing;
+        const { missing } = selectFillState(s);
+        const demoCount = s.postersByCol.slice(0, s.cols).flat().filter((p) => p?.demo).length;
+        const need = missing + (overwriteAll ? demoCount : 0);
         if (need <= 0) return 0;
+        const { generateDemoPosters } = await import('../utils/demoPosters');
         const demos = await generateDemoPosters(need, overwriteAll ? Math.floor(Math.random() * 15) : s.cols);
-        if (overwriteAll) {
-          releaseAll(get().postersByCol);
-          const fresh = emptySlots(get().columns);
-          set({ postersByCol: fresh });
+        if (get().postersByCol !== s.postersByCol) {
+          demos.forEach(releasePoster);
+          return 0;
         }
-        const overflow = get().uploadBatch(demos);
+        const overflow = get().uploadBatch(demos, overwriteAll);
         return demos.length - overflow;
       },
 
@@ -559,7 +554,7 @@ export const useStore = create<StoreState>()(
         if (s.previewPlaying) {
           set({ previewPlaying: false, scrubFrame: getPreviewTick().frame });
         } else {
-          set({ previewPlaying: true });
+          set({ previewPlaying: true, scrubFrame: null });
         }
       },
 
@@ -584,13 +579,14 @@ export const useStore = create<StoreState>()(
           exportPhase: 'render',
         });
         try {
-          const rs = s.getRenderState();
+          const rs = { ...s.getRenderState(), dragHint: false };
           if (rs.showText) {
             set({ exportStatus: '正在加载海报字体…', exportProgress: 0.05 });
             await ensureTitleFonts([rs.cn, rs.en]);
             notifyFontsChanged();
           }
           const finalName = sanitizeExportName(s.exportFileName, s.cn.text, rs.width, rs.height);
+          const { exportGif } = await import('../export/exportGif');
           const res = await exportGif(rs, {
             dither: s.dither,
             quality: s.quality,
@@ -715,7 +711,7 @@ export const useStore = create<StoreState>()(
           shadowBlur: s.shadowBlur,
           deco: s.deco,
           textFill: s.textFill,
-          dragHint: s.dragTitles,
+          dragHint: s.uiMode === 'pro' && s.dragTitles && !s.showPivot,
           posters,
           bgImage: s.bgImage,
         };
